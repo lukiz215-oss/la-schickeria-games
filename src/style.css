@@ -1,0 +1,70 @@
+/* Stil „Schickeria Night“: ruhig, schwarz, klar (Apple / Trade Republic), Gold-Glow nur in Spielmomenten. */
+:root {
+  --bg: #0a0a0b;
+  --card: #1c1c1e;
+  --line: #2c2c2e;
+  --text: #ffffff;
+  --text-2: #8e8e93;
+  --gold: #e9c46a;
+  --gold-glow: #f6dfa0;
+  --gold-dark: #a8873a;
+  --plus: #30d158;
+  --minus: #ff453a;
+  --radius: 20px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', Roboto, Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 24px;
+  text-align: center;
+}
+.logo {
+  width: min(80vw, 420px);
+  height: auto;
+  /* Das Logo liegt auf Schwarz; „lighten“ blendet den Rand nahtlos in den Hintergrund. */
+  mix-blend-mode: lighten;
+  filter: drop-shadow(0 0 24px rgba(233, 196, 106, 0.25));
+}
+.logo.small { width: min(40vw, 180px); }
+.qr { background: #fff; padding: 16px; border-radius: var(--radius); }
+.code {
+  font-size: clamp(64px, 14vw, 160px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin: 0;
+  color: var(--gold);
+  text-shadow: 0 0 32px rgba(246, 223, 160, 0.35);
+}
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.button {
+  display: block;
+  width: min(100%, 360px);
+  min-height: 56px;
+  padding: 16px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #000;
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.button.secondary { background: var(--card); color: var(--text); }
+.plus { color: var(--plus); }
+.minus { color: var(--minus); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

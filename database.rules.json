@@ -1,0 +1,65 @@
+{
+  "rules": {
+    "codes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid)"
+      }
+    },
+    "rooms": {
+      "$code": {
+        ".read": false,
+        "meta":     { ".read": "auth != null", ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid)" },
+        "settings": { ".read": "auth != null", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
+        "plan":     { ".read": "auth != null", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
+        "state":    { ".read": "auth != null", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
+        "results":  { ".read": "auth != null", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
+        "log":      { ".read": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
+        "players": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && ($uid === auth.uid || root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid)",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16" },
+            "avatar": { "value": { ".validate": "newData.isString() && newData.val().length < 20000" } }
+          }
+        },
+        "teams": {
+          ".read": "auth != null",
+          "$teamId": {
+            ".write": "auth != null",
+            "score": { ".validate": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid || newData.val() === data.val() || (!data.exists() && newData.val() === 0)" }
+          }
+        },
+        "inputs": {
+          "$round": {
+            ".read": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid",
+            "$teamId": {
+              ".read": "root.child('rooms/' + $code + '/teams/' + $teamId + '/members/' + auth.uid).exists()",
+              ".write": "root.child('rooms/' + $code + '/teams/' + $teamId + '/members/' + auth.uid).exists() && now <= root.child('rooms/' + $code + '/state/endsAt').val()"
+            }
+          }
+        },
+        "wheel": {
+          ".read": "auth != null",
+          "$round": {
+            ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid",
+            "$teamId": {
+              "stake": { ".write": "root.child('rooms/' + $code + '/teams/' + $teamId + '/members/' + auth.uid).exists() && !data.parent().child('field').exists()" },
+              "spinRequested": { ".write": "root.child('rooms/' + $code + '/teams/' + $teamId + '/members/' + auth.uid).exists()" }
+            }
+          }
+        },
+        "bets": {
+          "$final": {
+            ".read": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid",
+            "$teamId": {
+              ".read": "root.child('rooms/' + $code + '/teams/' + $teamId + '/members/' + auth.uid).exists()",
+              ".write": "root.child('rooms/' + $code + '/teams/' + $teamId + '/members/' + auth.uid).exists() && root.child('rooms/' + $code + '/state/phase').val() === 'finalBet'",
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            }
+          }
+        }
+      }
+    }
+  }
+}
