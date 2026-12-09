@@ -12,9 +12,8 @@ Browser-Partyspiel: Host legt ein Spiel an, Gäste treten per QR-Code oder 4-ste
 2. **Build > Authentication > Anmeldemethode:** „Anonym“ aktivieren.
 3. **Build > Realtime Database:** Datenbank erstellen (Standort `europe-west1`), im gesperrten Modus starten. Unter „Regeln“ den Inhalt von `database.rules.json` einfügen und veröffentlichen.
 4. **Projekteinstellungen > Deine Apps:** Web-App hinzufügen, die Konfigurationswerte notieren.
-5. **Authentication > Einstellungen > Autorisierte Domains:** `lukiz215-oss.github.io` hinzufügen.
-6. **GitHub-Repo:** Inhalt dieses Ordners hochladen. Unter *Settings > Secrets and variables > Actions* die fünf Werte aus `.env.example` als Repository-Secrets anlegen.
-7. **Settings > Pages:** Source auf „GitHub Actions“ stellen. Jeder Push auf `main` baut und veröffentlicht die Seite.
+5. **GitHub-Repo:** Inhalt dieses Ordners hochladen. Unter *Settings > Secrets and variables > Actions* die fünf Werte aus `.env.example` als Repository-Secrets anlegen.
+6. **Settings > Pages:** Source auf „GitHub Actions“ stellen. Jeder Push auf `main` baut und veröffentlicht die Seite.
 
 ## Lokal starten
 
