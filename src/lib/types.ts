@@ -2,9 +2,9 @@
 
 export type TeamSize = 1 | 2;
 export type DrinkMode = 'alkohol' | 'alkoholfrei' | 'ersatz';
+export type RoomStatus = 'lobby' | 'running' | 'ended';
 
 export type Phase =
-  | 'setup'
   | 'lobby'
   | 'intro'
   | 'play'
@@ -20,11 +20,18 @@ export type Phase =
   | 'ceremony'
   | 'ended';
 
+export type RoundCount = 6 | 9 | 12 | 15;
+
 export interface Settings {
   teamSize: TeamSize;
-  roundsBeforeFinale: 6 | 9 | 12 | 15;
-  disabledWheelFields: string[];
-  drinkCapPerFiveMin: number | null;
+  roundsBeforeFinale: RoundCount;
+  drinkFields: boolean;
+}
+
+export interface Meta {
+  hostUid: string;
+  createdAt: number;
+  status: RoomStatus;
 }
 
 export interface Avatar {
@@ -44,19 +51,15 @@ export interface Player {
 
 export interface Team {
   name: string;
-  color: string;
-  members: Record<string, true>;
+  color: number;
+  members?: Record<string, true>;
   score: number;
 }
 
 export interface GameState {
   phase: Phase;
   round: number;
-  gameId: string | null;
-  startedAt: number | null;
-  endsAt: number | null;
-  paused: boolean;
-  /** Öffentliche Spieldaten, niemals die Lösung vor der Auflösung. */
-  publicData: unknown;
-  finaleRequested: 'afterRound' | null;
 }
+
+export type Players = Record<string, Player>;
+export type Teams = Record<string, Team>;

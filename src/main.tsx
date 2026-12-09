@@ -17,7 +17,7 @@ function App() {
     default:
       return (
         <main class="screen">
-          <img class="logo" src="./logo.jpg" alt="La Schickeria Games" />
+          <img class="logo" src="./logo.png" alt="La Schickeria Games" />
           <a class="button" href="#/play">Mitspielen</a>
           <a class="button secondary" href="#/host">Spiel anlegen</a>
           <a class="button secondary" href="#/screen">Big Screen</a>
