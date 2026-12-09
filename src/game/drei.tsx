@@ -152,7 +152,7 @@ export const drei: GameDef = {
   Reveal: ({ reveal, teams }) => (
     <div class="reveal">
       <div class="rows">
-        {reveal.order.flat().map((t: string, i: number, all: string[]) => (
+        {(reveal.order ?? []).flat().map((t: string, i: number, all: string[]) => (
           <div key={t} class="row" style={{ animationDelay: `${i * 120}ms` }}>
             <span class="row-place">{i + 1}</span>
             <span class="row-name">{teams[t]?.name}</span>

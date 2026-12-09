@@ -65,10 +65,10 @@ function EstimateReveal({ reveal, teams, players, teamId }: RevealProps) {
         teams={teams}
         players={players}
         highlight={teamId}
-        rows={reveal.rows.map((r: any) => ({
+        rows={(reveal.rows ?? []).map((r: any) => ({
           teamId: r.teamId,
-          label: r.v === null ? '–' : `${num(r.v)} ${reveal.unit}`,
-          sub: r.v === null ? 'keine Antwort' : `${Math.round(r.err * 100)} % daneben`,
+          label: r.v == null ? '–' : `${num(r.v)} ${reveal.unit}`,
+          sub: r.v == null ? 'keine Antwort' : `${Math.round(r.err * 100)} % daneben`,
           good: r === reveal.rows[0],
         }))}
       />
@@ -137,10 +137,10 @@ function YearReveal({ reveal, teams, players, teamId }: RevealProps) {
         teams={teams}
         players={players}
         highlight={teamId}
-        rows={reveal.rows.map((r: any, i: number) => ({
+        rows={(reveal.rows ?? []).map((r: any, i: number) => ({
           teamId: r.teamId,
           label: r.v ?? '–',
-          sub: r.v === null ? 'keine Antwort' : `${Math.abs(r.v - reveal.a)} Jahre daneben`,
+          sub: r.v == null ? 'keine Antwort' : `${Math.abs(r.v - reveal.a)} Jahre daneben`,
           good: i === 0,
         }))}
       />
@@ -210,10 +210,10 @@ function StopwatchReveal({ reveal, teams, players, teamId }: RevealProps) {
         teams={teams}
         players={players}
         highlight={teamId}
-        rows={reveal.rows.map((r: any, i: number) => ({
+        rows={(reveal.rows ?? []).map((r: any, i: number) => ({
           teamId: r.teamId,
-          label: r.avg === null ? '–' : `${r.avg.toFixed(2)} s`,
-          sub: r.times.map((t: number) => `${t.toFixed(2)} s`).join(' · '),
+          label: r.avg == null ? '–' : `${r.avg.toFixed(2)} s`,
+          sub: (r.times ?? []).map((t: number) => `${t.toFixed(2)} s`).join(' · '),
           good: i === 0,
         }))}
       />
@@ -304,7 +304,7 @@ function HowManyReveal({ reveal, teams, players, teamId }: RevealProps) {
         teams={teams}
         players={players}
         highlight={teamId}
-        rows={reveal.rows.map((r: any, i: number) => ({ teamId: r.teamId, label: r.v === null ? '–' : `${r.v} %`, good: i === 0 }))}
+        rows={(reveal.rows ?? []).map((r: any, i: number) => ({ teamId: r.teamId, label: r.v == null ? '–' : `${r.v} %`, good: i === 0 }))}
       />
     </div>
   );

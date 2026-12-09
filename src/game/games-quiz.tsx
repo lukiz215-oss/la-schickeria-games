@@ -53,7 +53,7 @@ function makeMulti(opts: {
           teams={teams}
           players={players}
           highlight={teamId}
-          rows={reveal.rows.map((r: any, i: number) => ({ teamId: r.teamId, label: `${r.correct}/${pub.items.length}`, good: i === 0 }))}
+          rows={(reveal.rows ?? []).map((r: any, i: number) => ({ teamId: r.teamId, label: `${r.correct}/${pub.items.length}`, good: i === 0 }))}
         />
       </div>
     );
@@ -200,7 +200,7 @@ export const emoji: GameDef = {
           </div>
         ))}
       </div>
-      <TeamRows teams={teams} players={players} highlight={teamId} rows={reveal.rows.map((r: any, i: number) => ({ teamId: r.teamId, label: `${r.correct}/3`, good: i === 0 }))} />
+      <TeamRows teams={teams} players={players} highlight={teamId} rows={(reveal.rows ?? []).map((r: any, i: number) => ({ teamId: r.teamId, label: `${r.correct}/3`, good: i === 0 }))} />
     </div>
   ),
 };
@@ -273,14 +273,14 @@ export const zeitstrahl: GameDef = {
   Reveal: ({ pub, reveal, teams, players, teamId }) => (
     <div class="reveal">
       <div class="timeline">
-        {reveal.correct.map((i: number) => (
+        {(reveal.correct ?? []).map((i: number) => (
           <div key={i} class="tl-item">
             <strong>{reveal.years[i]}</strong>
             <span>{pub.items[i]}</span>
           </div>
         ))}
       </div>
-      <TeamRows teams={teams} players={players} highlight={teamId} rows={reveal.rows.map((r: any, i: number) => ({ teamId: r.teamId, label: `${r.right}/4 richtig`, good: i === 0 }))} />
+      <TeamRows teams={teams} players={players} highlight={teamId} rows={(reveal.rows ?? []).map((r: any, i: number) => ({ teamId: r.teamId, label: `${r.right}/4 richtig`, good: i === 0 }))} />
     </div>
   ),
 };
@@ -327,7 +327,7 @@ export const blossnicht: GameDef = {
         teams={teams}
         players={players}
         highlight={teamId}
-        rows={reveal.rows.map((r: any) => ({ teamId: r.teamId, label: r.ok ? r.text : <s>{r.text || '–'}</s>, good: r.ok }))}
+        rows={(reveal.rows ?? []).map((r: any) => ({ teamId: r.teamId, label: r.ok ? r.text : <s>{r.text || '–'}</s>, good: r.ok }))}
       />
     </div>
   ),
@@ -394,7 +394,7 @@ export const wervonuns: GameDef = {
   Reveal: ({ reveal, players }) => (
     <div class="reveal">
       <div class="votes">
-        {reveal.ranking.slice(0, 6).map((r: any, i: number) => (
+        {(reveal.ranking ?? []).slice(0, 6).map((r: any, i: number) => (
           <div key={r.u} class={`vote ${i === 0 ? 'top' : ''}`}>
             <Avatar avatar={players[r.u]?.avatar} size={i === 0 ? 72 : 44} />
             <span>{players[r.u]?.name ?? '?'}</span>

@@ -90,7 +90,7 @@ export const schnellfinger: GameDef = {
   },
   Reveal: ({ reveal, teams, players, teamId }) => (
     <div class="reveal">
-      <TeamRows teams={teams} players={players} highlight={teamId} rows={reveal.rows.map((r: any, i: number) => ({ teamId: r.teamId, label: `${r.v} Taps`, good: i === 0 }))} />
+      <TeamRows teams={teams} players={players} highlight={teamId} rows={(reveal.rows ?? []).map((r: any, i: number) => ({ teamId: r.teamId, label: `${r.v} Taps`, good: i === 0 }))} />
     </div>
   ),
 };
@@ -143,7 +143,7 @@ export const reaktion: GameDef = {
   Screen: () => <Question sub="Alle Handys werden gleichzeitig grün. Die langsamste Person trinkt.">Reaktionstest</Question>,
   Reveal: ({ reveal, teams, players, teamId }) => (
     <div class="reveal">
-      <TeamRows teams={teams} players={players} highlight={teamId} rows={reveal.rows.map((r: any, i: number) => ({ teamId: r.teamId, label: r.v === null ? '–' : `${Math.round(r.v)} ms`, good: i === 0 }))} />
+      <TeamRows teams={teams} players={players} highlight={teamId} rows={(reveal.rows ?? []).map((r: any, i: number) => ({ teamId: r.teamId, label: r.v == null ? '–' : `${Math.round(r.v)} ms`, good: i === 0 }))} />
       {reveal.slowest && <p class="hint">Am langsamsten: {players[reveal.slowest]?.name}</p>}
     </div>
   ),
@@ -195,7 +195,7 @@ export const zielsumme: GameDef = {
         <span>Ziel</span>
         <strong>{reveal.target}</strong>
       </div>
-      <TeamRows teams={teams} players={players} highlight={teamId} rows={reveal.rows.map((r: any, i: number) => ({ teamId: r.teamId, label: r.v ?? '–', good: i === 0 }))} />
+      <TeamRows teams={teams} players={players} highlight={teamId} rows={(reveal.rows ?? []).map((r: any, i: number) => ({ teamId: r.teamId, label: r.v ?? '–', good: i === 0 }))} />
     </div>
   ),
 };
@@ -274,11 +274,11 @@ export const merk: GameDef = {
   Reveal: ({ reveal, teams, players, teamId }) => (
     <div class="reveal">
       <div class="sym-row">
-        {reveal.seq.map((s: number, i: number) => (
+        {(reveal.seq ?? []).map((s: number, i: number) => (
           <span key={i}>{MEMORY_SYMBOLS[s]}</span>
         ))}
       </div>
-      <TeamRows teams={teams} players={players} highlight={teamId} rows={reveal.rows.map((r: any, i: number) => ({ teamId: r.teamId, label: r.v === null ? '–' : `${r.v.toFixed(1)} richtig`, good: i === 0 }))} />
+      <TeamRows teams={teams} players={players} highlight={teamId} rows={(reveal.rows ?? []).map((r: any, i: number) => ({ teamId: r.teamId, label: r.v == null ? '–' : `${r.v.toFixed(1)} richtig`, good: i === 0 }))} />
     </div>
   ),
 };
@@ -343,7 +343,7 @@ export const farbfalle: GameDef = {
   },
   Reveal: ({ reveal, teams, players, teamId }) => (
     <div class="reveal">
-      <TeamRows teams={teams} players={players} highlight={teamId} rows={reveal.rows.map((r: any, i: number) => ({ teamId: r.teamId, label: r.v === null ? '–' : `${r.v.toFixed(1)} Pkt.`, good: i === 0 }))} />
+      <TeamRows teams={teams} players={players} highlight={teamId} rows={(reveal.rows ?? []).map((r: any, i: number) => ({ teamId: r.teamId, label: r.v == null ? '–' : `${r.v.toFixed(1)} Pkt.`, good: i === 0 }))} />
     </div>
   ),
 };

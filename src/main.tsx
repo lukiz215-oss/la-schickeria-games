@@ -1,9 +1,23 @@
-import { render } from 'preact';
+import { Component, type ComponentChildren, render } from 'preact';
 import { useRoute } from './router';
 import { Host } from './views/Host';
 import { Play } from './views/Play';
 import { Screen } from './views/Screen';
 import './style.css';
+
+/** Fängt Darstellungsfehler ab, damit ein Fehler nie den ganzen Bildschirm leer lässt; nach kurzer Zeit wird neu gezeichnet. */
+class Guard extends Component<{ children: ComponentChildren }, { err: boolean; n: number }> {
+  state = { err: false, n: 0 };
+  componentDidCatch(e: unknown) {
+    console.error('Anzeige-Fehler', e);
+    this.setState({ err: true });
+    setTimeout(() => this.setState((s) => ({ err: false, n: s.n + 1 })), 1500);
+  }
+  render() {
+    if (this.state.err) return <main class="screen"><p class="hint">Einen Moment …</p></main>;
+    return <div key={this.state.n}>{this.props.children}</div>;
+  }
+}
 
 function App() {
   const route = useRoute();
@@ -26,4 +40,4 @@ function App() {
   }
 }
 
-render(<App />, document.getElementById('app')!);
+render(<Guard><App /></Guard>, document.getElementById('app')!);
