@@ -29,13 +29,18 @@ export function buildPlan(rounds: number): string[] {
   const plan: (string | null)[] = Array(rounds).fill(null);
   const dreiCount = rounds >= 15 ? 5 : rounds >= 12 ? 4 : 3;
   const seg = rounds / dreiCount;
-  for (let i = 0; i < dreiCount; i++) {
-    const lo = Math.max(1, Math.floor(i * seg));
-    const hi = Math.max(lo, Math.floor((i + 1) * seg) - 1);
-    let pos = lo + Math.floor(Math.random() * (hi - lo + 1));
-    while (plan[pos] !== null && pos < rounds - 1) pos++;
-    plan[pos] = 'drei';
+  // Drei-Runden über den Abend verteilen, nie direkt hintereinander und nie in Runde 1.
+  const even = Array.from({ length: dreiCount }, (_, i) => Math.min(rounds - 1, Math.max(1, Math.round((i + 0.5) * seg))));
+  let spots = even;
+  for (let tries = 0; tries < 60; tries++) {
+    const cand = Array.from({ length: dreiCount }, (_, i) => {
+      const lo = Math.max(1, Math.floor(i * seg));
+      const hi = Math.max(lo, Math.floor((i + 1) * seg) - 1);
+      return lo + Math.floor(Math.random() * (hi - lo + 1));
+    });
+    if (cand.every((c, i) => i === 0 || c - cand[i - 1] >= 2)) { spots = cand; break; }
   }
+  for (const pos of spots) plan[pos] = 'drei';
   plan[0] = shuffle(EASY_FIRST)[0];
   const used = new Set([plan[0]]);
   const estimates = shuffle(ESTIMATE_GAMES);

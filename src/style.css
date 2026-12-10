@@ -332,3 +332,17 @@ input { font: inherit; }
 @keyframes spin { from { transform: translateY(0); } to { transform: translateY(-66.6%); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 700px) { .big { padding: 20px 16px 80px; } .big h1 { font-size: 34px; } .lobby-top { justify-content: center; } .join-box { flex-direction: column; } }
+
+/* Teilen und Spiel-Infos */
+.share-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 4px; }
+.share-msg { font-size: 13px; color: var(--gold); font-weight: 600; }
+.info-btn { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1.5px solid currentColor; background: transparent; color: var(--text-2); font: italic 700 13px/1 Georgia, serif; cursor: pointer; vertical-align: middle; opacity: 0.85; }
+.info-btn:hover { color: var(--gold); opacity: 1; }
+h1 .info-btn { width: 26px; height: 26px; font-size: 15px; }
+.info-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(6px); z-index: 70; }
+.info-sheet { text-align: center; align-items: center; z-index: 71; font-weight: 400; }
+.info-sheet .game-icon { font-size: 48px; }
+.info-sheet p.info-rule { font-size: 16px; font-weight: 500; }
+.info-facts { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; text-align: left; font-size: 14px; color: var(--text-2); align-self: stretch; }
+.info-facts li { background: var(--card-2); border-radius: 12px; padding: 8px 12px; }
+.info-sheet .btn { align-self: stretch; }

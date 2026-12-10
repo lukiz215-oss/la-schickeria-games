@@ -1,3 +1,4 @@
+import { GameInfo } from '../components/GameInfo';
 import { ref, serverTimestamp, set, update } from 'firebase/database';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { GoldenBadge, Leaderboard, PHASE_LABEL, Reel } from '../components/game-ui';
@@ -314,7 +315,7 @@ function Game({ code, uid, me, teamId, teams, players, state, settings }: { code
             {state.final != null && <p class="eyebrow">Finalspiel {state.final + 1} von 3</p>}
             {state.final == null && <p class="eyebrow">Runde {state.round} von {state.total}</p>}
             <div class="game-icon">{def?.icon}</div>
-            <h1>{def?.name}</h1>
+            <h1>{def?.name} {def && <GameInfo id={def.id} />}</h1>
             <p>{def?.rule}</p>
             {state.golden && <GoldenBadge />}
           </div>
@@ -405,7 +406,7 @@ function Game({ code, uid, me, teamId, teams, players, state, settings }: { code
               <button key={id} class={`game-option ${input?.v === id ? 'on' : ''}`} onClick={() => setTeam(id)}>
                 <span>{GAMES[id]?.icon}</span>
                 <div>
-                  <strong>{GAMES[id]?.name}</strong>
+                  <strong>{GAMES[id]?.name} <GameInfo id={id} /></strong>
                   <small>{GAMES[id]?.rule}</small>
                 </div>
               </button>
@@ -436,6 +437,7 @@ function Game({ code, uid, me, teamId, teams, players, state, settings }: { code
       <header class="game-head" style={{ background: teamGradient(team.color) }}>
         <Avatar avatar={me.avatar} size={32} />
         <span class="game-team">{team.name}</span>
+        {def && state.phase !== 'intro' && <GameInfo id={def.id} />}
         <strong>{fmt(team.score ?? 0)}</strong>
       </header>
       {body}

@@ -1,3 +1,4 @@
+import { GameInfo } from '../components/GameInfo';
 import { ref, set, update } from 'firebase/database';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -172,6 +173,44 @@ function HostRoom({ code, meta, onClose }: { code: string; meta: Meta; onClose: 
   return <ControlPanel d={d} onClose={onClose} />;
 }
 
+async function copyText(t: string) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { /* Fallback unten */ }
+  const ta = document.createElement('textarea');
+  ta.value = t; document.body.appendChild(ta); ta.select();
+  const ok = document.execCommand('copy'); ta.remove(); return ok;
+}
+
+function ShareRow({ join, qr, code }: { join: string; qr: string; code: string }) {
+  const [msg, setMsg] = useState('');
+  const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 2000); };
+  const text = `Spiel mit bei La Schickeria Games! Code ${code}`;
+  const shareLink = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: 'La Schickeria Games', text, url: join }); return; } catch (e: any) { if (e?.name === 'AbortError') return; }
+    }
+    flash((await copyText(join)) ? 'Link kopiert' : 'Kopieren nicht möglich');
+  };
+  const shareQr = async () => {
+    if (!qr) return;
+    const blob = await (await fetch(qr)).blob();
+    const file = new File([blob], `schickeria-${code}.png`, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'La Schickeria Games', text: `${text} · ${join}` }); return; } catch (e: any) { if (e?.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = qr; a.download = file.name; a.click();
+    flash('QR-Code gespeichert');
+  };
+  return (
+    <div class="share-row">
+      <button class="btn gold small" onClick={shareLink}>Link teilen</button>
+      <button class="btn grey small" onClick={async () => flash((await copyText(join)) ? 'Link kopiert' : 'Kopieren nicht möglich')}>Kopieren</button>
+      <button class="btn grey small" onClick={shareQr}>QR teilen</button>
+      {msg && <span class="share-msg">{msg}</span>}
+    </div>
+  );
+}
+
 function JoinInfo({ code }: { code: string }) {
   const [qr, setQr] = useState('');
   const base = `${location.origin}${location.pathname}`;
@@ -185,6 +224,7 @@ function JoinInfo({ code }: { code: string }) {
       <div>
         <p class="label">Code</p>
         <div class="code small">{code}</div>
+        <ShareRow join={join} qr={qr} code={code} />
         <p class="hint">
           Big Screen: <a href={`#/screen/${code}`} target="_blank" rel="noopener">{`…#/screen/${code}`}</a>
         </p>
@@ -275,7 +315,7 @@ function HostLobby({ d, onClose }: { d: HostData; onClose: () => void }) {
         <ol class="plan">
           {plan.map((g, i) => (
             <li key={i}>
-              <span>{GAMES[g]?.icon}</span> {GAMES[g]?.name}
+              <span>{GAMES[g]?.icon}</span> {GAMES[g]?.name} <GameInfo id={g} />
               {g !== 'drei' && (
                 <button class="icon-btn" onClick={() => swap(i)} title="Anderes Spiel">
                   ↻
@@ -327,7 +367,7 @@ function ControlPanel({ d, onClose }: { d: HostData; onClose: () => void }) {
           <h1>{PHASE_LABEL[state.phase] ?? state.phase}</h1>
           {def && (
             <p>
-              {def.icon} {def.name}
+              {def.icon} {def.name} <GameInfo id={def.id} />
               {state.golden && ' · ★ Goldene Runde'}
             </p>
           )}
