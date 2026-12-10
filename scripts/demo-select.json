@@ -1,0 +1,107 @@
+[
+ [
+  "001-a",
+  "Beitreten in Sekunden",
+  "Der Host legt ein Spiel an. Alle scannen den QR-Code oder tippen den 4-stelligen Code, machen ein Selfie oder wählen ein Emoji und gründen ihr Team.",
+  8000,
+  {
+   "lobby": true
+  }
+ ],
+ [
+  "001-a",
+  "Jede Runde startet mit einer Ansage",
+  "Der Big Screen zeigt Spiel und Regel. Auf den Handys erscheint gleichzeitig dasselbe. Manche Runden sind golden und zählen doppelt.",
+  5500
+ ],
+ [
+  "002-b",
+  "Alle spielen gleichzeitig am Handy",
+  "Hier wird geschätzt. Der Big Screen zeigt Frage, Timer und welche Teams schon eingeloggt haben.",
+  7000
+ ],
+ [
+  "003-b",
+  "Die Auflösung",
+  "Wer am nächsten dran ist, holt die meisten Punkte. Der letzte Platz bekommt nichts und muss trinken.",
+  8000
+ ],
+ [
+  "005-a",
+  "Zwischenstand nach jedem Spiel",
+  "Die Rangliste zeigt, wer wie viele Punkte dazugewonnen hat.",
+  6000
+ ],
+ [
+  "019-a",
+  "Glücksrad nach jedem Spiel",
+  "Jedes Team setzt Punkte und zieht am Handy den Hebel. Die Reihenfolge geht vom letzten zum ersten Platz.",
+  6000
+ ],
+ [
+  "006-a",
+  "Die Walzen drehen sich",
+  "Verdoppler, Jackpot, Pleite, Punktetausch oder eine Runde für alle: Am Glücksrad kann alles passieren. Wer ohne Alkohol spielt, bekommt Ersatzfelder.",
+  11500
+ ],
+ [
+  "008-a",
+  "17 verschiedene Mini-Games",
+  "Emoji-Kino, Quiz, Reaktion, Merken, Farbfalle und mehr. Jedes Spiel hat eine eigene Auflösung auf dem Big Screen.",
+  7500
+ ],
+ [
+  "011-a",
+  "Drei, Zwei, Eins",
+  "Das Kernspiel kommt mehrmals pro Abend. Hier sogar als goldene Runde.",
+  5000
+ ],
+ [
+  "012-d15",
+  "Daumen am Glas",
+  "Alle halten den Daumen auf den Glasrand am Handy oder nicht. Ein Team sagt an, wie viele Daumen drauf sind.",
+  8000,
+  {
+   "back": 2000
+  }
+ ],
+ [
+  "012-d16",
+  "Treffer!",
+  "Richtig angesagt heißt raus und sicher. Wer am Ende übrig bleibt, verliert und trinkt.",
+  5000,
+  {
+   "back": 2000
+  }
+ ],
+ [
+  "013-a",
+  "Ergebnis von Drei, Zwei, Eins",
+  "Wer früh raus ist, bekommt am meisten Punkte.",
+  6000
+ ],
+ [
+  "026-a",
+  "Das Finale",
+  "Der Host startet das Finale, wann er will, auch früher, wenn der Abend lang wird. Es gibt drei Finalspiele.",
+  6500
+ ],
+ [
+  "027-a",
+  "Geheime Wetten",
+  "Vor jedem Finalspiel setzt jedes Team geheim 0 bis 100 % seiner Punkte. Das beste Team verdoppelt, die untere Hälfte verliert den Einsatz.",
+  7500
+ ],
+ [
+  "035-b",
+  "Das letzte Spiel wählt der Letzte",
+  "Das Team auf dem letzten Platz sucht das finale Spiel aus. Die letzte Chance auf die Aufholjagd.",
+  6000
+ ],
+ [
+  "040-a",
+  "Siegerehrung",
+  "Podest, Endstand und die durstigste Person des Abends.",
+  9000
+ ]
+]

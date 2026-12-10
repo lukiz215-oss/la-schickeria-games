@@ -49,7 +49,7 @@ export function Reel({ outcome, drinkFields, delayMs, color, big }: { outcome?: 
   }, [outcome?.field, delayMs]);
   const f = outcome ? fields[outcome.field] : null;
   return (
-    <div class={`reel ${stage} ${big ? 'big' : ''}`} style={{ '--team': teamSolid(color) } as any}>
+    <div class={`reel ${stage} ${big ? 'xl' : ''}`} style={{ '--team': teamSolid(color) } as any}>
       <div class="reel-window">
         {stage === 'spin' && (
           <div class="reel-strip">

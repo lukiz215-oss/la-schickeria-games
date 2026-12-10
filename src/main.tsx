@@ -1,9 +1,12 @@
 import { Component, type ComponentChildren, render } from 'preact';
+import { lazy, Suspense } from 'preact/compat';
 import { useRoute } from './router';
 import { Host } from './views/Host';
 import { Play } from './views/Play';
 import { Screen } from './views/Screen';
 import './style.css';
+
+const Demo = lazy(() => import('./demo/Demo').then((m) => ({ default: m.Demo })));
 
 /** Fängt Darstellungsfehler ab, damit ein Fehler nie den ganzen Bildschirm leer lässt; nach kurzer Zeit wird neu gezeichnet. */
 class Guard extends Component<{ children: ComponentChildren }, { err: boolean; n: number }> {
@@ -28,13 +31,24 @@ function App() {
       return <Play code={route.code} />;
     case 'screen':
       return <Screen code={route.code} />;
+    case 'demo':
+      return <Suspense fallback={<main class="screen"><p class="hint">Demo lädt …</p></main>}><Demo /></Suspense>;
     default:
       return (
-        <main class="screen">
+        <main class="screen home">
           <img class="logo" src="./logo.png" alt="La Schickeria Games" />
-          <a class="button" href="#/play">Mitspielen</a>
-          <a class="button secondary" href="#/host">Spiel anlegen</a>
-          <a class="button secondary" href="#/screen">Big Screen</a>
+          <div class="home-actions">
+            <a class="btn gold" href="#/play">Mitspielen</a>
+            <a class="btn grey" href="#/host">Spiel anlegen</a>
+            <a class="btn grey" href="#/screen">Big Screen</a>
+          </div>
+          <a class="demo-teaser" href="#/demo">
+            <span class="demo-play">▶</span>
+            <span>
+              <strong>Demo ansehen</strong>
+              <small>So läuft ein Abend: Spiele, Glücksrad, Finale</small>
+            </span>
+          </a>
         </main>
       );
   }

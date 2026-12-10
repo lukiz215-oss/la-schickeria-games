@@ -259,7 +259,7 @@ export const merk: GameDef = {
     return now < pub.hideAt ? (
       <div class="center">
         <Question>Merkt euch die Folge!</Question>
-        <div class="sym-row big">
+        <div class="sym-row xl">
           {pub.seq.map((s: number, i: number) => (
             <span key={i} style={{ animationDelay: `${i * 150}ms` }}>
               {MEMORY_SYMBOLS[s]}

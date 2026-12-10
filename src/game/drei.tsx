@@ -87,7 +87,7 @@ function DreiScreen({ pub: pubIn, teams, players }: ScreenProps) {
     const l = pub.last;
     return (
       <div class="center">
-        <div class={`glass big ${l.count > 0 ? 'on' : ''}`} style={{ '--glow': 'var(--gold)' } as any}>
+        <div class={`glass xl ${l.count > 0 ? 'on' : ''}`} style={{ '--glow': 'var(--gold)' } as any}>
           <strong>{l.count}</strong>
         </div>
         <Question sub={`${teams[l.team]?.name} hat ${l.call ?? 'nichts'} angesagt`}>{l.hit ? 'Treffer! Raus und sicher.' : 'Daneben!'}</Question>
@@ -100,7 +100,7 @@ function DreiScreen({ pub: pubIn, teams, players }: ScreenProps) {
       <h2 class="huge" style={{ color: caller ? teamSolid(caller.color) : undefined }}>
         {caller?.name}
       </h2>
-      <div class="glass big" />
+      <div class="glass xl" />
       <div class="in-glass">
         {pub.active.map((t: string) =>
           membersOf(teams, players, t).map((u) => <Avatar key={u} avatar={players[u].avatar} size={40} color={teams[t].color} />),
@@ -137,7 +137,8 @@ export const drei: GameDef = {
         inputKey: null,
       };
     }
-    if (pub.active.length <= 1) return null;
+    // Sicherheitsnetz: nach 30 Ansagen ist Schluss, alle noch aktiven Teams verlieren gemeinsam.
+    if (pub.active.length <= 1 || (pub.turnNo ?? 0) >= 30) return null;
     return callStep(ctx, pub);
   },
   score(ctx, pubIn) {

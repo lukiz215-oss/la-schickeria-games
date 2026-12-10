@@ -58,6 +58,24 @@ function ScreenRoom({ code }: { code: string }) {
         <Button onClick={() => (location.hash = '#/screen')}>Anderen Code eingeben</Button>
       </main>
     );
+  return <ScreenView code={code} meta={meta} settings={settings ?? null} state={state} players={players} teams={teams} progress={progress} results={results} wheel={wheel} drinks={drinks} />;
+}
+
+export type ScreenData = {
+  code: string;
+  meta: Meta;
+  settings: Settings | null;
+  state: RoomState | null;
+  players: Players;
+  teams: Teams;
+  progress: Record<string, boolean>;
+  results?: any;
+  wheel?: any;
+  drinks?: Record<string, number> | null;
+};
+
+/** Reine Anzeige des Big Screens. Wird auch von der Demo mit Beispieldaten genutzt. */
+export function ScreenView({ code, meta, settings, state, players, teams, progress, results, wheel, drinks }: ScreenData) {
   if (!state || state.phase === 'lobby' || meta.status === 'lobby') return <ScreenLobby code={code} players={players} teams={teams} settings={settings ?? null} />;
 
   const def = state.gameId ? GAMES[state.gameId] : null;
