@@ -149,7 +149,9 @@ input { font: inherit; }
 .numpad button.on { border-color: var(--gold); color: var(--gold); }
 .big-round { width: 200px; height: 200px; border-radius: 50%; border: 0; font-size: 32px; font-weight: 800; cursor: pointer; }
 .big-round.go { background: var(--plus); color: #000; }
-.big-round.stop { background: var(--minus); color: #fff; animation: pulse 1s infinite; }
+.big-round.stop { background: var(--minus); color: #fff; }
+.stopclock { font-size: 72px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--text-2); margin: 8px 0 16px; }
+.stopclock.running { color: var(--gold); }
 .countdown { font-size: 120px; font-weight: 800; color: var(--text); line-height: 1; }
 .countdown.gold { color: var(--gold); }
 .tap-area, .react-area { flex: 1; margin: 16px; border: 0; border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
@@ -394,3 +396,28 @@ h1 .info-btn { width: 26px; height: 26px; font-size: 15px; }
 .cam-shutter { width: 76px; height: 76px; border-radius: 50%; border: 5px solid #fff; background: var(--gold); cursor: pointer; flex: none; box-shadow: 0 0 0 3px #000 inset; }
 .cam-shutter:disabled { opacity: 0.4; }
 .cam-shutter:active { transform: scale(0.92); }
+.event-name-input { text-align: center; font-weight: 700; }
+.lobby-brand { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.event-title { font-size: 44px; color: var(--gold); text-align: center; margin: 0; }
+
+/* Glücksrad */
+.wheel { position: relative; aspect-ratio: 1; max-width: 100%; margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.wheel svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 22px rgba(233,196,106,0.25)); }
+.wheel.grab svg { cursor: grab; }
+.wheel-seg { stroke: rgba(0,0,0,0.55); stroke-width: 0.8; transition: filter 0.3s; }
+.wheel-seg.a { fill: #1f1a10; }
+.wheel-seg.b { fill: var(--team, #3a2f14); }
+.wheel-seg.jp { fill: #c9a24a; }
+.wheel-seg.hit { filter: brightness(1.6) drop-shadow(0 0 6px #fff); }
+.wheel-rim { fill: none; stroke: var(--gold); stroke-width: 4; }
+.wheel-hub { fill: var(--gold); stroke: #000; stroke-width: 3; }
+.wheel-pointer { fill: #fff; stroke: #000; stroke-width: 2; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6)); }
+.wheel-icon { font-size: 14px; text-anchor: middle; dominant-baseline: middle; }
+.wheel-label { font-size: 9px; font-weight: 800; fill: #fff; text-anchor: middle; dominant-baseline: middle; letter-spacing: 0.02em; text-transform: uppercase; }
+.wheel-text { text-align: center; font-weight: 700; font-size: 18px; max-width: 320px; margin: 8px auto 0; animation: pop 0.35s ease both; }
+.wheels { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 40px; margin-top: 12px; }
+.wheel-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.wheel-slot strong { font-size: 20px; }
+.wheel-slot .hint { font-size: 16px; }
+.stake-row { display: flex; gap: 8px; width: 100%; }
+.stake-row button { flex: 1; }

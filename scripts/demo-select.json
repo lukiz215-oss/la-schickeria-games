@@ -33,16 +33,22 @@
   6000
  ],
  [
-  "019-a",
+  "006-a",
   "Glücksrad nach jedem Spiel",
-  "Jedes Team setzt Punkte und zieht am Handy den Hebel. Die Reihenfolge geht vom letzten zum ersten Platz.",
-  6000
+  "Jedes Team wählt am Handy seinen Einsatz. Wer Punkte hat, muss mindestens 50 setzen.",
+  6000,
+  {
+   "wheel": "wait"
+  }
  ],
  [
   "006-a",
-  "Die Walzen drehen sich",
-  "Verdoppler, Jackpot, Pleite, Punktetausch oder eine Runde für alle: Am Glücksrad kann alles passieren. Wer ohne Alkohol spielt, bekommt Ersatzfelder.",
-  11500
+  "Anschubsen und hoffen",
+  "Mit einem Wisch über das Handy bekommt das Rad Schwung. Verdoppler, Jackpot, Pleite, Punktetausch oder eine Runde für alle: Alles ist möglich.",
+  9500,
+  {
+   "wheel": "spin"
+  }
  ],
  [
   "008-a",

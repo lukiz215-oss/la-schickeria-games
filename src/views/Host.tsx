@@ -20,6 +20,7 @@ import {
   skipRound,
   startFinaleNow,
   startIntro,
+  resolveSpins,
 } from '../game/engine';
 import { GAMES, buildPlan } from '../game/index';
 import { db, serverNow } from '../lib/firebase';
@@ -45,13 +46,15 @@ function Setup({ onCreated, previous }: { onCreated: (c: string) => void; previo
   const [teamSize, setTeamSize] = useState<1 | 2>(2);
   const [rounds, setRounds] = useState<RoundCount>(9);
   const [drinkFields, setDrinkFields] = useState(true);
+  const [eventName, setEventName] = useState('');
+  const [auto, setAuto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const create = async () => {
     setBusy(true);
     setErr('');
     try {
-      const settings: Settings = { teamSize, roundsBeforeFinale: rounds, drinkFields };
+      const settings: Settings = { teamSize, roundsBeforeFinale: rounds, drinkFields, auto, eventName: eventName.trim().slice(0, 40) };
       const code = await createRoom(settings);
       await set(ref(db, roomPath(code, 'plan')), buildPlan(rounds));
       onCreated(code);
@@ -67,6 +70,10 @@ function Setup({ onCreated, previous }: { onCreated: (c: string) => void; previo
       <h1>Neues Spiel</h1>
       {previous && <p class="hint">Das letzte Spiel ({previous}) ist beendet.</p>}
       <section class="group">
+        <p class="label">Name des Abends</p>
+        <input class="text-input" maxLength={40} placeholder="z. B. Lukas' Geburtstag (optional)" value={eventName} onInput={(e) => setEventName((e.target as HTMLInputElement).value)} />
+      </section>
+      <section class="group">
         <p class="label">Teamgröße</p>
         <Segmented value={teamSize} onChange={setTeamSize} options={[{ value: 1, label: 'Jeder für sich' }, { value: 2, label: '2er-Teams' }]} />
       </section>
@@ -81,6 +88,13 @@ function Setup({ onCreated, previous }: { onCreated: (c: string) => void; previo
           <input type="checkbox" checked={drinkFields} onChange={(e) => setDrinkFields((e.target as HTMLInputElement).checked)} />
         </label>
         <p class="hint">Aus = alkoholfreie Runde, Trinkfelder werden zu Punktefeldern.</p>
+      </section>
+      <section class="group">
+        <label class="switch-row">
+          <span>Automatisch weiterschalten</span>
+          <input type="checkbox" checked={auto} onChange={(e) => setAuto((e.target as HTMLInputElement).checked)} />
+        </label>
+        <p class="hint">Aus = du bestimmst mit „Weiter“, wann es weitergeht. Nur die Spielzeit läuft von selbst ab.</p>
       </section>
       {err && <p class="error">{err}</p>}
       <Button disabled={busy} onClick={create}>
@@ -125,11 +139,11 @@ let busy = false;
 let lastStep = '';
 const stepKeyOf = (d: HostData) => `${d.state.phase}|${d.state.inputKey}|${d.state.startedAt}`;
 
-async function runStep(d: HostData, fn: (d: HostData) => Promise<unknown>) {
+async function runStep(d: HostData, fn: (d: HostData) => Promise<unknown>, once = true) {
   const key = stepKeyOf(d);
-  if (busy || key === lastStep) return;
+  if (busy || (once && key === lastStep)) return;
   busy = true;
-  lastStep = key;
+  if (once) lastStep = key;
   try {
     await fn(d);
   } catch (e) {
@@ -159,7 +173,8 @@ function useEngine(d: HostData | null) {
       }
       // Kleine Gnadenfrist nach Zeitablauf, damit letzte Eingaben noch ankommen.
       const due = s.endsAt != null ? serverNow() >= s.endsAt + (s.phase === 'play' ? 900 : 0) : false;
-      if (due || allDone(cur)) runStep(cur, advance);
+      if (s.phase === 'wheel' && Object.values(cur.wheel ?? {}).some((w) => w?.spin && !w?.result)) runStep(cur, (x) => resolveSpins(x), false);
+      else if (due || allDone(cur)) runStep(cur, advance);
     };
     const t = setInterval(tick, 300);
     return () => clearInterval(t);
@@ -254,6 +269,13 @@ function HostLobby({ d, onClose }: { d: HostData; onClose: () => void }) {
   return (
     <main class="page host">
       <Logo />
+      <input
+        class="text-input event-name-input"
+        maxLength={40}
+        placeholder="Name des Abends (optional)"
+        value={settings?.eventName ?? ''}
+        onInput={(e) => set(ref(db, roomPath(code, 'settings/eventName')), (e.target as HTMLInputElement).value.slice(0, 40))}
+      />
       <JoinInfo code={code} />
       <section class="group">
         <div class="group-head">
@@ -344,6 +366,31 @@ function HostLobby({ d, onClose }: { d: HostData; onClose: () => void }) {
 
 // ---------- Steuerpult ----------
 
+/** Beschriftung des Weiter-Knopfs je nach Phase. */
+function nextLabel(d: HostData): string {
+  const s = d.state;
+  const lastRound = s.finaleRequested || s.round >= s.total;
+  switch (s.phase) {
+    case 'intro':
+      return 'Spiel starten';
+    case 'play':
+      return s.gameId === 'drei' ? 'Ansage beenden' : 'Runde schließen';
+    case 'reveal':
+      return s.final != null ? (s.final < 2 ? 'Nächster Einsatz' : 'Zur Siegerehrung') : 'Zum Zwischenstand';
+    case 'ranking':
+      return 'Zum Glücksrad';
+    case 'wheel':
+    case 'wheelResolve':
+      return lastRound ? 'Zum Finale' : 'Nächste Runde';
+    case 'finaleIntro':
+      return 'Einsätze starten';
+    case 'finalBet':
+      return 'Einsätze schließen';
+    default:
+      return 'Weiter';
+  }
+}
+
 function ControlPanel({ d, onClose }: { d: HostData; onClose: () => void }) {
   const { state, teams, players, code } = d;
   const now = useNow(250);
@@ -367,7 +414,7 @@ function ControlPanel({ d, onClose }: { d: HostData; onClose: () => void }) {
       <header class="host-head">
         <div>
           <p class="eyebrow">
-            Spiel {code} ·{' '}
+            {d.settings?.eventName ? `${d.settings.eventName} · ` : ''}Spiel {code} ·{' '}
             {state.final != null ? `Finale ${state.final + 1}/3` : state.round ? `Runde ${state.round}/${state.total}` : ''}
             {state.finaleRequested && state.final == null && ' · Finale nach dieser Runde'}
           </p>
@@ -387,7 +434,11 @@ function ControlPanel({ d, onClose }: { d: HostData; onClose: () => void }) {
       <div class="controls">
         {state.phase !== 'ceremony' && (
           <>
-            <Button onClick={() => runStep(d, advance)}>Weiter ▶</Button>
+            {(() => {
+              const missing = state.phase === 'wheel' && activeTeams(teams, players).some((t) => !d.wheel?.[t]?.result);
+              if (missing) return <Button onClick={() => runStep(d, (x) => resolveSpins(x, true), false)}>Restliche Räder drehen</Button>;
+              return <Button onClick={() => runStep(d, advance)}>{nextLabel(d)} ▶</Button>;
+            })()}
             {state.paused ? (
               <Button variant="grey" onClick={() => resume(d)}>
                 Fortsetzen

@@ -1,4 +1,6 @@
 import { SelfieCamera } from '../components/SelfieCamera';
+import { Wheel } from '../components/Wheel';
+import { type WheelOutcome, clampStake, spinMs } from '../game/wheel';
 import { GameInfo } from '../components/GameInfo';
 import { ref, serverTimestamp, set, update } from 'firebase/database';
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -136,7 +138,7 @@ function InRoom({ code, uid, onLeave }: { code: string; uid: string; onLeave: ()
   const teamId = me.teamId && teams?.[me.teamId] ? me.teamId : null;
   if (!teamId && meta.status === 'lobby' && settings?.teamSize === 2) return <TeamPicker code={code} teams={teams ?? {}} players={players ?? {}} />;
   if (!state || state.phase === 'lobby' || !teamId)
-    return <Lobby code={code} uid={uid} me={me} teams={teams ?? {}} players={players ?? {}} teamId={teamId} teamSize={settings?.teamSize ?? 1} onEdit={meta.status === 'lobby' ? () => setEditing(true) : undefined} />;
+    return <Lobby code={code} uid={uid} me={me} teams={teams ?? {}} players={players ?? {}} teamId={teamId} teamSize={settings?.teamSize ?? 1} eventName={settings?.eventName} onEdit={meta.status === 'lobby' ? () => setEditing(true) : undefined} />;
   return <Game code={code} uid={uid} me={me} teamId={teamId} teams={teams ?? {}} players={players ?? {}} state={state} settings={settings!} />;
 }
 
@@ -242,7 +244,7 @@ function TeamPicker({ code, teams, players }: { code: string; teams: Teams; play
 
 // ---------- Lobby ----------
 
-function Lobby({ code, uid, me, teams, players, teamId, teamSize, onEdit }: { code: string; uid: string; me: Player; teams: Teams; players: Players; teamId: string | null; teamSize: number; onEdit?: () => void }) {
+function Lobby({ code, uid, me, teams, players, teamId, teamSize, onEdit, eventName }: { code: string; uid: string; me: Player; teams: Teams; players: Players; teamId: string | null; teamSize: number; onEdit?: () => void; eventName?: string }) {
   const team = teamId ? teams[teamId] : null;
   return (
     <main class="page" style={team ? { '--team': teamSolid(team.color) } : undefined}>
@@ -252,6 +254,7 @@ function Lobby({ code, uid, me, teams, players, teamId, teamSize, onEdit }: { co
       </div>
       <h1>{me.name}</h1>
       {team && <TeamCard team={team} players={players} empty={teamSize === 2 ? Math.max(0, 2 - membersOf(teams, players, teamId!).length) : 0} />}
+      {eventName && <p class="eyebrow">{eventName}</p>}
       <p class="hint">Spiel {code} · Warte auf den Host …</p>
       {onEdit && (
         <Button variant="grey" small onClick={onEdit}>
@@ -360,7 +363,7 @@ function Game({ code, uid, me, teamId, teams, players, state, settings }: { code
           </div>
         );
       case 'wheel':
-        return <WheelStake code={code} round={state.round} teamId={teamId} score={team.score ?? 0} wheel={wheel} />;
+        return <WheelStake code={code} round={state.round} teamId={teamId} score={team.score ?? 0} wheel={wheel} settings={settings} me={me} uid={uid} color={team.color} />;
       case 'wheelResolve': {
         const order: string[] = state.pub?.order ?? [];
         const idx = order.indexOf(teamId);
@@ -370,7 +373,7 @@ function Game({ code, uid, me, teamId, teams, players, state, settings }: { code
             <h2>Glücksrad</h2>
             <Reel outcome={o} drinkFields={settings.drinkFields} delayMs={Math.max(0, idx) * 3000} color={team.color} big />
             {o?.drinkers?.includes(uid) && <DelayedDrink me={me} delay={Math.max(0, idx) * 3000 + 2400} seed={state.round} />}
-            <OtherDrinks order={order} uid={uid} code={code} round={state.round} myTeam={teamId} />
+            <OtherDrinks uid={uid} code={code} round={state.round} myTeam={teamId} />
           </div>
         );
       }
@@ -458,62 +461,63 @@ function DelayedDrink({ me, delay, seed }: { me: Player; delay: number; seed: nu
 }
 
 /** Felder anderer Teams können auch mich treffen (Runde für alle, Verteiler). */
-function OtherDrinks({ order, uid, code, round, myTeam }: { order: string[]; uid: string; code: string; round: number; myTeam: string }) {
+function OtherDrinks({ uid, code, round, myTeam }: { uid: string; code: string; round: number; myTeam: string }) {
   const all = useDb<Record<string, any>>(roomPath(code, `wheel/r${round}`));
-  const hits = useMemo(
-    () =>
-      order
-        .map((t, i) => ({ t, i, o: all?.[t]?.result }))
-        .filter((x) => x.t !== myTeam && x.o?.drinkers?.includes(uid)),
-    [all, order, uid],
-  );
   const now = useNow(500);
-  const [start] = useState(now);
-  const visible = hits.filter((h) => now - start > h.i * 3000 + 2400);
+  const visible = Object.entries(all ?? {}).filter(
+    ([t, w]) => t !== myTeam && w?.result?.drinkers?.includes(uid) && w.result.at != null && now > w.result.at + spinMs(w.result, Number(w.spin) || 6),
+  );
   if (!visible.length) return null;
   return (
     <div class="hint">
-      {visible.map((h) => (
-        <p key={h.t}>Glücksrad: {h.o.text}</p>
+      {visible.map(([t, w]) => (
+        <p key={t}>Glücksrad: {w.result.text}</p>
       ))}
     </div>
   );
 }
 
-function WheelStake({ code, round, teamId, score, wheel }: { code: string; round: number; teamId: string; score: number; wheel: any }) {
-  const stake = wheel?.stake ?? 0;
-  const spun = !!wheel?.spin;
+function WheelStake({ code, round, teamId, score, wheel, settings, me, uid, color }: { code: string; round: number; teamId: string; score: number; wheel: any; settings: Settings; me: Player; uid: string; color: number }) {
+  const max = Math.max(0, Math.min(200, score));
+  const options = max === 0 ? [0] : [50, 100, 200].filter((x) => x <= max).concat(max < 50 ? [max] : []);
+  const chosen: number = clampStake(wheel?.stake, score);
   const base = roomPath(code, `wheel/r${round}/${teamId}`);
-  const [pull, setPull] = useState(false);
-  if (spun)
-    return (
-      <div class="play-body center">
-        <div class="game-icon">🎰</div>
-        <h2>Gezogen!</h2>
-        <p class="hint">Einsatz {stake}. Schau auf den Screen.</p>
-      </div>
-    );
+  const spin = wheel?.spin;
+  const o: WheelOutcome | undefined = wheel?.result;
+  const [done, setDone] = useState(false);
+  const flick = async (strength: number) => {
+    if (wheel?.stake == null) await set(ref(db, `${base}/stake`), chosen).catch(() => undefined);
+    await set(ref(db, `${base}/spin`), strength).catch(() => undefined);
+  };
   return (
     <div class="play-body center">
       <h2>Glücksrad</h2>
-      <p class="label">Einsatz wählen</p>
-      <div class="segmented">
-        {[0, 50, 100, 200].map((s) => (
-          <button key={s} class={stake === s ? 'on' : ''} disabled={s > Math.max(0, score)} onClick={() => set(ref(db, `${base}/stake`), s)}>
-            {s}
-          </button>
-        ))}
-      </div>
-      <div
-        class={`lever ${pull ? 'pulled' : ''}`}
-        onPointerDown={() => setPull(true)}
-        onPointerUp={() => {
-          set(ref(db, `${base}/spin`), true);
-        }}
-      >
-        <div class="lever-knob" />
-        <span>Hebel ziehen</span>
-      </div>
+      {!spin && (
+        <>
+          <p class="label">Einsatz</p>
+          <div class="segmented stake-row">
+            {options.map((x) => (
+              <button key={x} class={chosen === x ? 'on' : ''} onClick={() => set(ref(db, `${base}/stake`), x)}>
+                {x}
+              </button>
+            ))}
+          </div>
+          {max === 0 && <p class="hint">Ihr habt noch keine Punkte, deshalb dreht ihr ohne Einsatz.</p>}
+        </>
+      )}
+      <Wheel drinkFields={settings.drinkFields} outcome={o} spin={spin} seed={`${round}:${teamId}`} color={color} size={320} onFlick={flick} onDone={() => setDone(true)} />
+      {!spin && (
+        <>
+          <p class="hint">Wisch kräftig über das Rad, um es anzuschubsen.</p>
+          <Button variant="grey" small onClick={() => flick(4 + Math.floor(Math.random() * 5))}>
+            Einfach drehen
+          </Button>
+        </>
+      )}
+      {spin && !o && <p class="hint">Das Rad dreht … Einsatz {chosen}</p>}
+      {done && o && <p class="wheel-text">{o.text}</p>}
+      {done && o?.drinkers?.includes(uid) && <DrinkCard me={me} seed={round} />}
+      <OtherDrinks uid={uid} code={code} round={round} myTeam={teamId} />
     </div>
   );
 }

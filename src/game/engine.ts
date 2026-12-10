@@ -4,7 +4,7 @@ import type { Players, Settings, Teams } from '../lib/types';
 import { membersOf } from './common';
 import { GAMES, OTHER_GAMES } from './index';
 import type { Ctx, GameDef, Inputs, Step } from './types';
-import { resolveWheels } from './wheel';
+import { type WheelOutcome, resolveOne, spinMs } from './wheel';
 
 export interface RoomState {
   phase: string;
@@ -32,12 +32,15 @@ export interface HostData {
   teams: Teams;
   secret: any;
   inputs: Inputs;
-  wheel: Record<string, { stake?: number; spin?: boolean }>;
+  wheel: Record<string, { stake?: number; spin?: number | boolean; result?: WheelOutcome }>;
   bets: Record<string, number>;
   drinks: Record<string, number>;
 }
 
-export const DUR = { intro: 6, reveal: 12, ranking: 7, wheel: 25, finaleIntro: 8, finalBet: 25, finalChoice: 15 };
+export const DUR = { intro: 6, reveal: 12, ranking: 7, wheel: 25, finaleIntro: 8, finalBet: 25, finalChoice: 20 };
+
+/** Dauer einer Zwischenphase: Im Host-Modus (Standard) gibt es keinen Timer, der Host drückt „Weiter“. */
+const hold = (d: HostData, secs: number) => (d.settings?.auto ? secs : null);
 export const FINALS = ['schaetzen', 'drei', null] as const;
 
 export const activeTeams = (teams: Teams, players: Players) =>
@@ -88,7 +91,7 @@ const isGolden = (round: number, total: number) => round > total / 3 && round % 
 
 export function startIntro(d: HostData, round: number) {
   const gameId = d.plan[round - 1];
-  return write(d, stateFor(d, { phase: 'intro', round, gameId, pub: null, inputKey: null, final: null, golden: isGolden(round, d.state.total) }, DUR.intro));
+  return write(d, stateFor(d, { phase: 'intro', round, gameId, pub: null, inputKey: null, final: null, golden: isGolden(round, d.state.total) }, hold(d, DUR.intro)));
 }
 
 function applyStep(d: HostData, step: Step, def: GameDef) {
@@ -162,47 +165,63 @@ export function finishPlay(d: HostData) {
     golden: !!d.state.golden,
     bets: final != null ? bets : null,
   };
-  return write(d, { ...patch, ...stateFor(d, { phase: 'reveal', inputKey: null }, DUR.reveal), progress: null });
+  return write(d, { ...patch, ...stateFor(d, { phase: 'reveal', inputKey: null }, hold(d, DUR.reveal)), progress: null });
 }
 
 export function afterReveal(d: HostData) {
   const f = d.state.final;
   if (f != null) return f < 2 ? startBet(d, f + 1) : ceremony(d);
-  return write(d, stateFor(d, { phase: 'ranking', pub: null }, DUR.ranking));
+  return write(d, stateFor(d, { phase: 'ranking', pub: null }, hold(d, DUR.ranking)));
 }
 
 export function startWheel(d: HostData) {
-  return write(d, { ...stateFor(d, { phase: 'wheel', pub: null, inputKey: null }, DUR.wheel), [`wheel/r${d.state.round}`]: null, progress: null });
+  return write(d, { ...stateFor(d, { phase: 'wheel', pub: null, inputKey: null }, null), [`wheel/r${d.state.round}`]: null, progress: null });
 }
 
-export function resolveWheel(d: HostData) {
+/**
+ * Wertet jedes Rad aus, sobald das Team es angeschubst hat. Mit `forceRest` dreht der Host
+ * die Räder der Teams, die noch nicht angeschubst haben.
+ */
+export function resolveSpins(d: HostData, forceRest = false) {
   const ctx = ctxOf(d);
-  const stakes: Record<string, number> = {};
-  for (const t of ctx.teamIds) stakes[t] = Number(d.wheel?.[t]?.stake ?? 0);
-  const { outcomes, scores, order } = resolveWheels(ctx.teams, ctx.players, ctx.teamIds, stakes, d.settings.drinkFields);
+  const todo = ctx.teamIds.filter((t) => !d.wheel?.[t]?.result && (d.wheel?.[t]?.spin || forceRest));
+  if (!todo.length) return Promise.resolve();
+  const scores: Record<string, number> = Object.fromEntries(ctx.teamIds.map((t) => [t, ctx.teams[t]?.score ?? 0]));
   const patch: Record<string, unknown> = {};
-  for (const t of ctx.teamIds) {
-    patch[`teams/${t}/score`] = scores[t];
-    patch[`wheel/r${d.state.round}/${t}/result`] = outcomes[t];
-  }
   const drinkCount: Record<string, number> = {};
-  Object.values(outcomes).forEach((o) => o.drinkers.forEach((u) => (drinkCount[u] = (drinkCount[u] ?? 0) + 1)));
+  const now = serverNow();
+  for (const t of todo) {
+    const o = resolveOne(ctx.teams, ctx.players, ctx.teamIds, scores, t, Number(d.wheel?.[t]?.stake ?? 0), d.settings.drinkFields);
+    if (!d.wheel?.[t]?.spin) patch[`wheel/r${d.state.round}/${t}/spin`] = 6;
+    patch[`wheel/r${d.state.round}/${t}/result`] = { ...o, at: now };
+    o.drinkers.forEach((u) => (drinkCount[u] = (drinkCount[u] ?? 0) + 1));
+  }
+  for (const t of ctx.teamIds) if (scores[t] !== (ctx.teams[t]?.score ?? 0)) patch[`teams/${t}/score`] = scores[t];
   for (const [u, n] of Object.entries(drinkCount)) patch[`drinks/${u}`] = (d.drinks?.[u] ?? 0) + n;
-  return write(d, { ...patch, ...stateFor(d, { phase: 'wheelResolve', pub: { order } }, 3 * order.length + 5), progress: null });
+  return write(d, patch);
+}
+
+/** Sind alle Räder fertig gedreht (inkl. Animation)? */
+function wheelsSettled(d: HostData) {
+  const ctx = ctxOf(d);
+  return ctx.teamIds.every((t) => {
+    const w = d.wheel?.[t];
+    return w?.result?.at != null && serverNow() > w.result.at + spinMs(w.result, Number(w.spin) || 6) + 1500;
+  });
 }
 
 export function nextRound(d: HostData) {
-  if (d.state.finaleRequested || d.state.round >= d.state.total) return write(d, stateFor(d, { phase: 'finaleIntro', pub: null, gameId: null, inputKey: null }, DUR.finaleIntro));
+  if (d.state.finaleRequested || d.state.round >= d.state.total) return write(d, stateFor(d, { phase: 'finaleIntro', pub: null, gameId: null, inputKey: null }, hold(d, DUR.finaleIntro)));
   return startIntro(d, d.state.round + 1);
 }
 
 export function startFinaleNow(d: HostData) {
-  return write(d, { ...stateFor(d, { phase: 'finaleIntro', pub: null, gameId: null, inputKey: null, finaleRequested: true }, DUR.finaleIntro), progress: null });
+  return write(d, { ...stateFor(d, { phase: 'finaleIntro', pub: null, gameId: null, inputKey: null, finaleRequested: true }, hold(d, DUR.finaleIntro)), progress: null });
 }
 
 export function startBet(d: HostData, f: number) {
   return write(d, {
-    ...stateFor(d, { phase: 'finalBet', final: f, round: 100 + f, gameId: FINALS[f], pub: { final: f }, inputKey: null, golden: false }, DUR.finalBet),
+    ...stateFor(d, { phase: 'finalBet', final: f, round: 100 + f, gameId: FINALS[f], pub: { final: f }, inputKey: null, golden: false }, hold(d, DUR.finalBet)),
     [`bets/f${f}`]: null,
     'secret/bets': null,
     progress: null,
@@ -228,14 +247,14 @@ export function finishBet(d: HostData) {
       ...stateFor(d, { phase: 'finalChoice', pub: { final: 2, options, chooser: ranked[0] }, inputKey: 'f2choice' }, DUR.finalChoice),
     });
   }
-  return write(d, { ...patch, ...stateFor(d, { phase: 'intro', pub: null, inputKey: null }, DUR.intro) });
+  return write(d, { ...patch, ...stateFor(d, { phase: 'intro', pub: null, inputKey: null }, hold(d, DUR.intro)) });
 }
 
 export function finishChoice(d: HostData) {
   const { options, chooser } = d.state.pub;
   const pickId = d.inputs?.[chooser]?.v;
   const gameId = options.includes(pickId) ? pickId : options[Math.floor(Math.random() * options.length)];
-  return write(d, stateFor(d, { phase: 'intro', gameId, pub: null, inputKey: null }, DUR.intro));
+  return write(d, stateFor(d, { phase: 'intro', gameId, pub: null, inputKey: null }, hold(d, DUR.intro)));
 }
 
 export function ceremony(d: HostData) {
@@ -253,8 +272,10 @@ export function advance(d: HostData) {
       return afterReveal(d);
     case 'ranking':
       return startWheel(d);
-    case 'wheel':
-      return resolveWheel(d);
+    case 'wheel': {
+      const ids = activeTeams(d.teams, d.players);
+      return ids.some((t) => !d.wheel?.[t]?.result) ? resolveSpins(d, true) : nextRound(d);
+    }
     case 'wheelResolve':
       return nextRound(d);
     case 'finaleIntro':
@@ -301,7 +322,7 @@ export function allDone(d: HostData): boolean {
   const ctx = ctxOf(d);
   if (!ctx.teamIds.length) return false;
   const s = d.state;
-  if (s.phase === 'wheel') return ctx.teamIds.every((t) => d.wheel?.[t]?.spin);
+  if (s.phase === 'wheel') return !!d.settings?.auto && wheelsSettled(d);
   if (s.phase === 'finalBet') return ctx.teamIds.every((t) => d.bets?.[t] !== undefined);
   if (s.phase === 'finalChoice') return d.inputs?.[s.pub?.chooser]?.v !== undefined;
   if (s.phase !== 'play') return false;
@@ -325,7 +346,7 @@ export function progressOf(d: HostData): Record<string, boolean> {
   const s = d.state;
   const out: Record<string, boolean> = {};
   for (const t of ctx.teamIds) {
-    if (s.phase === 'wheel') out[t] = !!d.wheel?.[t]?.spin;
+    if (s.phase === 'wheel') out[t] = !!d.wheel?.[t]?.result;
     else if (s.phase === 'finalBet') out[t] = d.bets?.[t] !== undefined;
     else if (s.phase === 'play') {
       const def = GAMES[s.gameId ?? ''];

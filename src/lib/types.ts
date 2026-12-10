@@ -26,6 +26,10 @@ export interface Settings {
   teamSize: TeamSize;
   roundsBeforeFinale: RoundCount;
   drinkFields: boolean;
+  /** Optionaler Name des Abends, z. B. „Lukas' Geburtstag“. */
+  eventName?: string;
+  /** true = Phasen schalten nach Zeit weiter; sonst entscheidet der Host. */
+  auto?: boolean;
 }
 
 export interface Meta {

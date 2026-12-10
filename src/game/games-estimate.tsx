@@ -173,13 +173,31 @@ export const zeitreise: GameDef = {
 
 // ---------- Zeitgefühl ----------
 
+const fmtSec = (v: number) => v.toFixed(2).replace('.', ',');
+
 function StopwatchPlayer({ pub, input, uid, setMine }: PlayerProps) {
   const mine = input?.p?.[uid];
+  const from: number = pub.from ?? 10;
+  const target: number = pub.target ?? 5;
   const [start, setStart] = useState<number | null>(null);
-  if (mine?.done) return <Locked text={`Deine Zeit ist gespeichert. Ziel: ${pub.target} Sekunden.`} />;
+  const [left, setLeft] = useState(from);
+  useEffect(() => {
+    if (start === null) return;
+    let raf = 0;
+    const loop = () => {
+      const l = Math.max(0, from - (performance.now() - start) / 1000);
+      setLeft(l);
+      if (l <= 0) setMine(0, true);
+      else raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [start]);
+  if (mine?.done) return <Locked text={`Gestoppt bei ${fmtSec(Number(mine.v))} s. Ziel: ${fmtSec(target)} s.`} />;
   return (
     <div class="play-body center">
-      <Question sub="Keine Uhr. Nur Gefühl.">Stoppe genau {pub.target} Sekunden</Question>
+      <Question sub="Die Uhr läuft runter. Stoppe sie so genau wie möglich.">Stopp bei genau {fmtSec(target)}</Question>
+      <div class={`stopclock ${start !== null ? 'running' : ''}`}>{fmtSec(left)}</div>
       {start === null ? (
         <button class="big-round go" onClick={() => setStart(performance.now())}>
           Start
@@ -188,8 +206,8 @@ function StopwatchPlayer({ pub, input, uid, setMine }: PlayerProps) {
         <button
           class="big-round stop"
           onClick={() => {
-            const secs = (performance.now() - start) / 1000;
-            setMine(Math.round(secs * 100) / 100, true);
+            const l = Math.max(0, from - (performance.now() - start) / 1000);
+            setMine(Math.round(l * 100) / 100, true);
           }}
         >
           Stopp
@@ -204,7 +222,7 @@ function StopwatchReveal({ reveal, teams, players, teamId }: RevealProps) {
     <div class="reveal">
       <div class="answer">
         <span>Ziel</span>
-        <strong>{reveal.target} s</strong>
+        <strong>{fmtSec(reveal.target ?? 5)} s</strong>
       </div>
       <TeamRows
         teams={teams}
@@ -212,8 +230,8 @@ function StopwatchReveal({ reveal, teams, players, teamId }: RevealProps) {
         highlight={teamId}
         rows={(reveal.rows ?? []).map((r: any, i: number) => ({
           teamId: r.teamId,
-          label: r.avg == null ? '–' : `${r.avg.toFixed(2)} s`,
-          sub: (r.times ?? []).map((t: number) => `${t.toFixed(2)} s`).join(' · '),
+          label: r.dev == null ? '–' : `± ${fmtSec(r.dev)} s`,
+          sub: (r.times ?? []).map((t: number) => `${fmtSec(t)} s`).join(' · '),
           good: i === 0,
         }))}
       />
@@ -223,34 +241,28 @@ function StopwatchReveal({ reveal, teams, players, teamId }: RevealProps) {
 
 export const zeitgefuehl: GameDef = {
   id: 'zeitgefuehl',
-  name: 'Zeitgefühl',
-  rule: 'Jede Person stoppt die Zielzeit ohne Uhr. Der Team-Mittelwert zählt.',
+  name: 'Punktlandung',
+  rule: 'Die Uhr läuft von 10,00 runter. Jede Person stoppt sie möglichst genau bei 5,00. Die kleinste Team-Abweichung gewinnt.',
   icon: '⏱️',
   kind: 'estimate',
   mode: 'person',
   earlyEnd: true,
   setup() {
-    const target = 10 + Math.floor(Math.random() * 16);
-    return { pub: { target }, duration: target + 25 };
+    return { pub: { from: 10, target: 5 }, duration: 30 };
   },
   score(ctx, pub, _s, inputs) {
-    const avg = (id: string) => {
-      const vals = personValues(inputs[id], membersOf(ctx.teams, ctx.players, id)).map((x) => Number(x.v));
-      return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    const target = pub.target ?? 5;
+    const times = (id: string) => personValues(inputs[id], membersOf(ctx.teams, ctx.players, id)).map((x) => Number(x.v));
+    const dev = (id: string) => {
+      const t = times(id);
+      return t.length ? Math.round((t.reduce((a, b) => a + Math.abs(b - target), 0) / t.length) * 100) / 100 : null;
     };
-    const order = rankBy(ctx.teamIds, (id) => {
-      const a = avg(id);
-      return a === null ? null : Math.abs(a - pub.target);
-    });
-    const rows = order.flat().map((id) => ({
-      teamId: id,
-      avg: avg(id),
-      times: personValues(inputs[id], membersOf(ctx.teams, ctx.players, id)).map((x) => Number(x.v)),
-    }));
-    return { order, reveal: { target: pub.target, rows }, summary: `Ziel ${pub.target} s` };
+    const order = rankBy(ctx.teamIds, dev);
+    const rows = order.flat().map((id) => ({ teamId: id, dev: dev(id), times: times(id) }));
+    return { order, reveal: { target, rows }, summary: `Ziel ${fmtSec(target)} s` };
   },
   Player: StopwatchPlayer,
-  Screen: ({ pub }) => <Question sub="Jede Person stoppt am Handy, ganz ohne Uhr.">Stoppe genau {pub.target} Sekunden</Question>,
+  Screen: ({ pub }) => <Question sub="Die Uhr läuft auf jedem Handy von 10,00 runter.">Stopp bei genau {fmtSec(pub.target ?? 5)}</Question>,
   Reveal: StopwatchReveal,
 };
 

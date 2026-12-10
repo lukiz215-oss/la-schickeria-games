@@ -1,6 +1,7 @@
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'preact/hooks';
 import { GoldenBadge, Leaderboard, Podium, Reel } from '../components/game-ui';
+import { Wheel } from '../components/Wheel';
 import { Avatar, Button, Logo, TeamCard, TimerRing, fmt, signed } from '../components/ui';
 import { membersOf } from '../game/common';
 import { type RoomState, activeTeams } from '../game/engine';
@@ -127,21 +128,20 @@ export function ScreenView({ code, meta, settings, state, players, teams, progre
             <Leaderboard teams={teams} players={players} deltas={results?.points} />
           </div>
         );
-      case 'wheel':
+      case 'wheel': {
+        const size = teamIds.length <= 2 ? 360 : teamIds.length <= 3 ? 320 : teamIds.length <= 4 ? 250 : 190;
         return (
           <div class="stage center">
             <h1>Glücksrad</h1>
-            <p class="rule">Einsatz wählen und am Handy den Hebel ziehen.</p>
-            <div class="wheel-wait">
+            <p class="rule">Einsatz wählen und das Rad am Handy kräftig anschubsen.</p>
+            <div class="wheels">
               {teamIds.map((t) => (
-                <div key={t} class={`wheel-team ${wheel?.[t]?.spin ? 'ready' : ''}`} style={{ background: teamGradient(teams[t].color) }}>
-                  <strong>{teams[t].name}</strong>
-                  <span>{wheel?.[t]?.spin ? `🎰 gezogen · Einsatz ${wheel?.[t]?.stake ?? 0}` : 'wählt …'}</span>
-                </div>
+                <ScreenWheel key={t} t={t} teams={teams} w={wheel?.[t]} round={state.round} drinkFields={settings?.drinkFields ?? true} size={size} />
               ))}
             </div>
           </div>
         );
+      }
       case 'wheelResolve': {
         const order: string[] = state.pub?.order ?? [];
         return (
@@ -197,6 +197,7 @@ export function ScreenView({ code, meta, settings, state, players, teams, progre
         return (
           <div class="stage center">
             <h1 class="gold-text">Siegerehrung</h1>
+            {settings?.eventName && <p class="eyebrow">{settings.eventName}</p>}
             <Podium teams={teams} players={players} />
             <Leaderboard teams={teams} players={players} compact />
             {top && players[top[0]] && (
@@ -218,9 +219,20 @@ export function ScreenView({ code, meta, settings, state, players, teams, progre
       {state.paused && <div class="pause-overlay">⏸ Pause</div>}
       <footer class="big-foot">
         <img src="./logo.png" alt="" />
-        <span>Spiel {code}</span>
+        <span>{settings?.eventName ? `${settings.eventName} · ` : ''}Spiel {code}</span>
       </footer>
     </main>
+  );
+}
+
+function ScreenWheel({ t, teams, w, round, drinkFields, size }: { t: string; teams: Teams; w: any; round: number; drinkFields: boolean; size: number }) {
+  const [done, setDone] = useState(false);
+  return (
+    <div class="wheel-slot">
+      <strong>{teams[t]?.name}</strong>
+      <Wheel drinkFields={drinkFields} outcome={w?.result} spin={w?.spin} seed={`${round}:${t}`} color={teams[t]?.color ?? 0} size={size} onDone={() => setDone(true)} />
+      <span class="hint">{done && w?.result ? w.result.text : w?.spin ? 'dreht …' : w?.stake != null ? `Einsatz ${w.stake} · bereit` : 'wählt den Einsatz …'}</span>
+    </div>
   );
 }
 
@@ -235,7 +247,10 @@ function ScreenLobby({ code, players, teams, settings }: { code: string; players
   return (
     <main class="big lobby">
       <div class="lobby-top">
-        <Logo size="big" />
+        <div class="lobby-brand">
+          <Logo size="big" />
+          {settings?.eventName && <h1 class="event-title">{settings.eventName}</h1>}
+        </div>
         <div class="join-box">
           {qr && <img class="qr" src={qr} alt={`QR-Code für Spiel ${code}`} />}
           <div>
