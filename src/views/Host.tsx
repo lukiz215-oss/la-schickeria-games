@@ -1,3 +1,4 @@
+import { SortableList } from '../components/Sortable';
 import { GameInfo } from '../components/GameInfo';
 import { ref, set, update } from 'firebase/database';
 import QRCode from 'qrcode';
@@ -312,18 +313,24 @@ function HostLobby({ d, onClose }: { d: HostData; onClose: () => void }) {
             🎲 Neu würfeln
           </Button>
         </div>
-        <ol class="plan">
-          {plan.map((g, i) => (
-            <li key={i}>
+        <SortableList
+          class="plan"
+          items={plan}
+          onChange={(next) => set(ref(db, roomPath(code, 'plan')), next)}
+          render={(g, i, handle) => (
+            <>
+              {handle}
+              <span class="plan-no">{i + 1}.</span>
               <span>{GAMES[g]?.icon}</span> {GAMES[g]?.name} <GameInfo id={g} />
               {g !== 'drei' && (
                 <button class="icon-btn" onClick={() => swap(i)} title="Anderes Spiel">
                   ↻
                 </button>
               )}
-            </li>
-          ))}
-        </ol>
+            </>
+          )}
+        />
+        <p class="hint small-hint">Am Griff ⠿ ziehen, um die Reihenfolge zu ändern.</p>
       </section>
       <Button disabled={teamIds.length < 2} onClick={start}>
         {teamIds.length < 2 ? 'Mindestens 2 Teams nötig' : "Los geht's!"}

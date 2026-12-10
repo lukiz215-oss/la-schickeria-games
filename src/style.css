@@ -89,7 +89,7 @@ input { font: inherit; }
 .team-pick { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
 
 /* ---------- Profil ---------- */
-.profile-avatar { display: flex; justify-content: center; }
+.profile-avatar { display: flex; justify-content: center; background: none; border: 0; padding: 0; cursor: pointer; }
 .choice-row { display: flex; gap: 10px; justify-content: center; }
 .choice-row .btn { width: auto; flex: 1; }
 .emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; background: var(--card); border-radius: var(--radius); padding: 10px; }
@@ -307,8 +307,14 @@ input { font: inherit; }
 .switch-row input { width: 52px; height: 30px; accent-color: var(--plus); }
 .join-info { display: flex; align-items: center; gap: 18px; justify-content: center; }
 .join-info a { color: var(--gold); }
-.plan { margin: 0; padding-left: 26px; display: flex; flex-direction: column; gap: 6px; }
-.plan li { padding: 4px 0; }
+.plan { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.plan li { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 12px; }
+.plan.sorting { user-select: none; -webkit-user-select: none; }
+.plan li.dragging { background: var(--card-2); box-shadow: 0 0 0 2px var(--gold), 0 8px 24px rgba(0,0,0,0.5); }
+.plan-no { color: var(--text-2); min-width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+.drag-handle { touch-action: none; cursor: grab; color: var(--text-2); font-size: 20px; padding: 4px 6px; line-height: 1; user-select: none; -webkit-user-select: none; }
+.plan.sorting .drag-handle { cursor: grabbing; }
+.small-hint { font-size: 13px; margin: 6px 0 0; }
 .plan li .icon-btn { margin-left: 8px; }
 .host-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .host-timer { font-size: 48px; font-weight: 800; color: var(--gold); min-width: 70px; text-align: right; }
@@ -376,3 +382,15 @@ h1 .info-btn { width: 26px; height: 26px; font-size: 15px; }
 .demo-teaser strong { display: block; font-size: 17px; }
 .demo-teaser small { color: var(--text-2); font-size: 14px; }
 .demo-play { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--gold); color: #000; font-size: 18px; box-shadow: 0 0 24px rgba(233,196,106,0.45); animation: pulse 2.4s infinite; }
+
+/* Selfie-Kamera */
+.cam { position: fixed; inset: 0; z-index: 80; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 24px; }
+.cam-view { position: relative; width: min(82vw, 380px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--card); box-shadow: 0 0 0 4px var(--gold), 0 0 50px rgba(233,196,106,0.35); }
+.cam-view video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.cam-hint { position: absolute; inset: 0; display: grid; place-items: center; padding: 40px; text-align: center; color: var(--text-2); font-size: 15px; }
+.cam-count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 120px; font-weight: 800; color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,0.6); animation: pop 0.35s ease both; }
+.cam-bar { display: flex; align-items: center; justify-content: center; gap: 24px; width: 100%; max-width: 420px; }
+.cam-bar .btn { width: 100px; }
+.cam-shutter { width: 76px; height: 76px; border-radius: 50%; border: 5px solid #fff; background: var(--gold); cursor: pointer; flex: none; box-shadow: 0 0 0 3px #000 inset; }
+.cam-shutter:disabled { opacity: 0.4; }
+.cam-shutter:active { transform: scale(0.92); }

@@ -23,3 +23,17 @@ export const EMOJIS = [
   '🔥', '⚡', '💎', '👑', '🎲', '🎯', '🎮', '🕹️',
   '🍕', '🌮', '🍩', '🍒', '🌶️', '🥨', '🚀', '💃',
 ];
+
+/** Nimmt das aktuelle Kamerabild als gespiegeltes, quadratisches 128-px-JPEG auf. */
+export function videoToAvatar(video: HTMLVideoElement, size = 128): string {
+  const w = video.videoWidth, h = video.videoHeight;
+  const side = Math.min(w, h);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.translate(size, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(video, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size);
+  return canvas.toDataURL('image/jpeg', 0.72);
+}

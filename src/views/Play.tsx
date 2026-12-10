@@ -1,3 +1,4 @@
+import { SelfieCamera } from '../components/SelfieCamera';
 import { GameInfo } from '../components/GameInfo';
 import { ref, serverTimestamp, set, update } from 'firebase/database';
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -8,7 +9,7 @@ import { membersOf } from '../game/common';
 import type { RoomState } from '../game/engine';
 import { GAMES } from '../game/index';
 import type { TeamInput } from '../game/types';
-import { EMOJIS, fileToAvatar } from '../lib/avatar';
+import { EMOJIS } from '../lib/avatar';
 import { db } from '../lib/firebase';
 import { useDb, useUid } from '../lib/hooks';
 import { createTeam, ensureSoloTeam, goOnline, joinTeam, lookupRoom, roomPath, saveProfile } from '../lib/room';
@@ -152,17 +153,9 @@ function Profile({ code, me, teamSize, onDone }: { code: string; me?: Player; te
   const [avatar, setAvatar] = useState<AvatarT>(me?.avatar ?? { kind: 'emoji', value: EMOJIS[Math.floor(Math.random() * EMOJIS.length)] });
   const [drink, setDrink] = useState<DrinkMode>(me?.drinkMode ?? 'alkohol');
   const [pickEmoji, setPickEmoji] = useState(false);
+  const [cam, setCam] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const onFile = async (e: Event) => {
-    const f = (e.target as HTMLInputElement).files?.[0];
-    if (!f) return;
-    try {
-      setAvatar({ kind: 'selfie', value: await fileToAvatar(f) });
-    } catch {
-      setErr('Das Foto konnte nicht gelesen werden.');
-    }
-  };
   const save = async () => {
     setBusy(true);
     setErr('');
@@ -180,14 +173,14 @@ function Profile({ code, me, teamSize, onDone }: { code: string; me?: Player; te
     <main class="page">
       <Logo />
       <h1>Dein Profil</h1>
-      <div class="profile-avatar">
+      <button class="profile-avatar" onClick={() => setCam(true)} aria-label="Selfie aufnehmen">
         <Avatar avatar={avatar} size={112} />
-      </div>
+      </button>
+      {cam && <SelfieCamera onClose={() => setCam(false)} onShot={(v) => { setAvatar({ kind: 'selfie', value: v }); setCam(false); setPickEmoji(false); }} />}
       <div class="choice-row">
-        <label class="btn grey small">
+        <Button variant="grey" small onClick={() => setCam(true)}>
           📷 Selfie
-          <input type="file" accept="image/*" capture="user" hidden onChange={onFile} />
-        </label>
+        </Button>
         <Button variant="grey" small onClick={() => setPickEmoji(!pickEmoji)}>
           😎 Emoji
         </Button>
