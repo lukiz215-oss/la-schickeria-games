@@ -1,7 +1,7 @@
-/** Kleiner, beschwipster Weihnachtsmann, der oben auf dem Automaten sitzt und schwankt. */
-export function Santa({ class: cls, winkt }: { class?: string; winkt?: boolean }) {
+/** Kleiner, beschwipster Weihnachtsmann: sitzt oben auf dem Automaten, schwankt und nimmt immer wieder einen Schluck. */
+export function Santa({ class: cls, prost }: { class?: string; prost?: boolean }) {
   return (
-    <div class={`${cls ?? ''}${winkt ? ' prost' : ''}`} aria-hidden="true">
+    <div class={`${cls ?? ''}${prost ? ' prost' : ''}`} aria-hidden="true">
       <span class="sf-hicks">hicks!</span>
       <svg viewBox="0 0 110 120" class="sf-santa-svg">
         <defs>
@@ -18,18 +18,6 @@ export function Santa({ class: cls, winkt }: { class?: string; winkt?: boolean }
         {/* Arm links, hängt schlaff */}
         <path d="M26 86 C14 92 12 104 18 112" stroke="#c8102e" stroke-width="10" fill="none" stroke-linecap="round" />
         <circle cx="18" cy="113" r="5.5" fill="#f4f4f4" />
-        {/* Arm rechts mit Krug */}
-        <g class="sf-santa-arm">
-          <path d="M78 86 C90 86 95 78 94 68" stroke="#c8102e" stroke-width="10" fill="none" stroke-linecap="round" />
-          <g transform="translate(86 44) rotate(14)">
-            <rect x="0" y="0" width="17" height="22" rx="2.5" fill="#f2b632" stroke="#8a5a12" stroke-width="1.5" />
-            <path d="M17 5 h4 a4 4 0 0 1 4 4 v4 a4 4 0 0 1 -4 4 h-4" fill="none" stroke="#8a5a12" stroke-width="2.4" />
-            <path d="M-2 2 C0 -5 6 -4 8 -2 C10 -6 17 -5 19 1 Z" fill="#fff" />
-            <circle cx="5" cy="12" r="1.2" fill="#ffe08a" />
-            <circle cx="11" cy="16" r="1" fill="#ffe08a" />
-          </g>
-          <circle cx="94" cy="66" r="5.5" fill="#f4f4f4" />
-        </g>
         {/* Kopf */}
         <g class="sf-santa-head">
           <circle cx="52" cy="50" r="19" fill="#f6c9a4" />
@@ -59,6 +47,22 @@ export function Santa({ class: cls, winkt }: { class?: string; winkt?: boolean }
             <rect x="29" y="31" width="46" height="9" rx="4.5" fill="#fafafa" />
             <circle cx="86" cy="41" r="6" fill="#fafafa" />
           </g>
+        </g>
+        {/* Arm rechts mit Krug */}
+        <g class="sf-santa-arm">
+          <path d="M78 86 C90 86 95 78 94 68" stroke="#c8102e" stroke-width="10" fill="none" stroke-linecap="round" />
+          <g transform="translate(86 44) rotate(14)">
+            {/* Bierkrug aus Glas */}
+            <path d="M17 5 h4 a4 4 0 0 1 4 4 v4 a4 4 0 0 1 -4 4 h-4" fill="none" stroke="#dfe8ee" stroke-width="2.6" />
+            <rect x="0" y="0" width="17" height="22" rx="2.5" fill="#f2a81d" />
+            <rect x="0" y="0" width="17" height="22" rx="2.5" fill="none" stroke="#e8f1f6" stroke-width="1.6" />
+            <rect x="2.5" y="3" width="2.2" height="16" rx="1" fill="#fff" opacity="0.45" />
+            <path d="M-2 2 C0 -5 6 -4 8 -2 C10 -6 17 -5 19 1 Z" fill="#fff" />
+            <circle cx="9" cy="12" r="1.1" fill="#ffe08a" />
+            <circle cx="12.5" cy="16" r="0.9" fill="#ffe08a" />
+            <circle cx="7.5" cy="17.5" r="0.7" fill="#ffe08a" />
+          </g>
+          <circle cx="94" cy="66" r="5.5" fill="#f4f4f4" />
         </g>
       </svg>
     </div>
