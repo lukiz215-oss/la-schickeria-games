@@ -1,5 +1,15 @@
 {
   "rules": {
+    "pfingsten": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.child('meta').exists() || data.child('meta/host').val() === auth.uid || now - data.child('meta/createdAt').val() > 43200000)",
+        "meta":    { ".write": "auth != null && (!data.exists() || data.child('host').val() === auth.uid || now - data.child('createdAt').val() > 43200000)" },
+        "players": { "$uid": { ".write": "auth != null && $uid === auth.uid", ".validate": "newData.hasChildren(['n', 'x', 'y', 'm'])" } },
+        "items":   { "$slot": { ".write": "auth != null", ".validate": "newData.isNumber()" } },
+        "events":  { "$ev": { ".write": "auth != null && !data.exists()", ".validate": "newData.hasChildren(['type', 'from', 'at'])" } }
+      }
+    },
     "codes": {
       "$code": {
         ".read": "auth != null",

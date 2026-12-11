@@ -384,6 +384,8 @@ h1 .info-btn { width: 26px; height: 26px; font-size: 15px; }
 .demo-teaser strong { display: block; font-size: 17px; }
 .demo-teaser small { color: var(--text-2); font-size: 14px; }
 .saufomat-teaser { background: linear-gradient(135deg, rgba(200,16,46,0.28), rgba(15,90,53,0.18)); border-color: rgba(255,90,110,0.4); }
+.pfingsten-teaser { background: linear-gradient(135deg, rgba(29,111,66,0.3), rgba(233,196,106,0.12)); border-color: rgba(233,196,106,0.4); }
+.pfingsten-teaser .demo-play { background: #1d6f42; font-size: 22px; box-shadow: 0 0 24px rgba(29,111,66,0.5); }
 .saufomat-teaser .demo-play { background: #c8102e; font-size: 22px; box-shadow: 0 0 24px rgba(200,16,46,0.5); }
 .demo-play { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--gold); color: #000; font-size: 18px; box-shadow: 0 0 24px rgba(233,196,106,0.45); animation: pulse 2.4s infinite; }
 

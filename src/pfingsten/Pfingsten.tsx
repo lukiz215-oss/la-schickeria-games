@@ -1,0 +1,439 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS } from './art';
+import { Game, ITEM_INFO, RULES } from './engine';
+import { MAPS } from './map';
+import { FireNet, LocalNet, type Net } from './net';
+import { render } from './render';
+import './pfingsten.css';
+
+interface Profile {
+  name: string;
+  look: Look;
+}
+
+const KEY = 'pfingsten.profile';
+function loadProfile(): Profile {
+  try {
+    const p = JSON.parse(localStorage.getItem(KEY) ?? '');
+    if (p?.name && p.look) return p;
+  } catch {
+    /* noch kein Profil */
+  }
+  return { name: '', look: { g: 'm', flower: 0, hair: 0, skin: 0 } };
+}
+
+type Mode = { kind: 'menu' } | { kind: 'game'; net: Net; bots: number };
+
+export function Pfingsten() {
+  const [profile, setProfile] = useState(loadProfile);
+  const [mode, setMode] = useState<Mode>({ kind: 'menu' });
+
+  useEffect(() => {
+    const title = document.title;
+    document.title = 'Pfingsten · La Schickeria';
+    return () => {
+      document.title = title;
+    };
+  }, []);
+
+  if (mode.kind === 'game')
+    return (
+      <GameView
+        net={mode.net}
+        bots={mode.bots}
+        profile={profile}
+        onExit={() => {
+          mode.net.close();
+          setMode({ kind: 'menu' });
+        }}
+      />
+    );
+  return (
+    <Menu
+      profile={profile}
+      onChange={(p) => {
+        setProfile(p);
+        localStorage.setItem(KEY, JSON.stringify(p));
+      }}
+      onStart={(net, bots) => setMode({ kind: 'game', net, bots })}
+    />
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Startbildschirm                                                     */
+/* ------------------------------------------------------------------ */
+
+function Sprite({ look, dir, frame = 0, scale = 5, drinking = false }: { look: Look; dir: number; frame?: number; scale?: number; drinking?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!;
+    const ctx = c.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.drawImage(avatarSprite(look, dir, frame, drinking), 0, 0, c.width, c.height);
+  }, [look.g, look.flower, look.hair, look.skin, dir, frame, drinking]);
+  return <canvas ref={ref} width={18 * scale} height={30 * scale} class="pf-sprite" />;
+}
+
+function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: Profile) => void; onStart: (net: Net, bots: number) => void }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((t) => t + 1), 220);
+    return () => clearInterval(id);
+  }, []);
+  const look = profile.look;
+  const setLook = (l: Partial<Look>) => onChange({ ...profile, look: { ...look, ...l } });
+  const ok = profile.name.trim().length > 0;
+
+  const online = async (fn: () => Promise<FireNet>) => {
+    setBusy(true);
+    setErr('');
+    try {
+      onStart(await fn(), 0);
+    } catch (e) {
+      console.error(e);
+      setErr(e instanceof Error && e.message.includes('gibt es nicht') ? e.message : 'Verbindung klappt nicht. Sind die neuen Datenbank-Regeln schon eingetragen?');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const dirs = [0, 1, 3, 2];
+  return (
+    <main class="pf-menu">
+      <a class="pf-back" href="#/">‹ La Schickeria</a>
+      <p class="eyebrow">Gildefest Wildeshausen</p>
+      <h1 class="pf-title">Pfingsten</h1>
+      <p class="hint">Lauf durch die Innenstadt und trink so viele Biere wie möglich.</p>
+
+      <div class="pf-preview">
+        <Sprite look={look} dir={dirs[Math.floor(tick / 8) % 4]} frame={tick % 2 ? 1 : 2} scale={6} />
+      </div>
+
+      <div class="card pf-form">
+        <input class="pf-input" placeholder="Dein Name" maxLength={14} value={profile.name} onInput={(e) => onChange({ ...profile, name: (e.target as HTMLInputElement).value })} />
+        <div class="pf-row">
+          <span class="label">Figur</span>
+          <div class="pf-seg">
+            <button class={look.g === 'm' ? 'on' : ''} onClick={() => setLook({ g: 'm' })}>Gildebruder</button>
+            <button class={look.g === 'w' ? 'on' : ''} onClick={() => setLook({ g: 'w' })}>Festdame</button>
+          </div>
+        </div>
+        <Swatches label="Blumen am Zylinder" colors={FLOWERS} value={look.flower} onPick={(i) => setLook({ flower: i })} />
+        <Swatches label="Haare" colors={HAIRS} value={look.hair} onPick={(i) => setLook({ hair: i })} />
+        <Swatches label="Haut" colors={SKINS} value={look.skin} onPick={(i) => setLook({ skin: i })} />
+      </div>
+
+      <div class="pf-actions">
+        <button class="btn gold" disabled={!ok || busy} onClick={() => onStart(new LocalNet(), 4)}>
+          Probewelt mit Bots
+        </button>
+        <button class="btn grey" disabled={!ok || busy} onClick={() => online(() => FireNet.create())}>
+          Welt eröffnen (mit Freunden)
+        </button>
+        <div class="pf-join">
+          <input class="pf-input" inputMode="numeric" placeholder="Code" maxLength={4} value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value.replace(/\D/g, ''))} />
+          <button class="btn grey small" disabled={!ok || busy || code.length !== 4} onClick={() => online(() => FireNet.join(code))}>
+            Beitreten
+          </button>
+        </div>
+        {err && <p class="error">{err}</p>}
+      </div>
+
+      <div class="card pf-help">
+        <span class="label">Spezials</span>
+        {(Object.keys(ITEM_INFO) as (keyof typeof ITEM_INFO)[]).map((k) => (
+          <p key={k}>
+            <b>
+              {ITEM_INFO[k].emoji} {ITEM_INFO[k].name}
+            </b>{' '}
+            {where[k]} {ITEM_INFO[k].text}.
+          </p>
+        ))}
+        <p>
+          <b>🚻 Pinkelpause</b> Nach {RULES.bladder} Bier ist die Blase voll. Erst nach dem Klo (Dixi am Gildeplatz oder WC drinnen) gibt es wieder Bier.
+        </p>
+        <p>
+          <b>🚨 Ordnungsamt</b> Die Streife dreht ihre Runde durch die Stadt. Wer ihr in die Arme läuft, verliert ein Bier.
+        </p>
+      </div>
+    </main>
+  );
+}
+
+const where: Record<keyof typeof ITEM_INFO, string> = {
+  bier: 'Liegt in der Stadt herum, frisch gezapft an jedem Tresen.',
+  kurzer: 'Am Tresen.',
+  fisch: 'An der Fischbude in der Huntestraße.',
+  gyros: 'Bei Zorbas.',
+  charly: 'Selten, nur bei Wirt Thuns in der Brasserie.',
+  mett: 'Im Festzelt und im Ratskeller.',
+  runde: 'Am Tresen im Festzelt und im Ratskeller.',
+};
+
+function Swatches({ label, colors, value, onPick }: { label: string; colors: string[]; value: number; onPick: (i: number) => void }) {
+  return (
+    <div class="pf-row">
+      <span class="label">{label}</span>
+      <div class="pf-swatches">
+        {colors.map((c, i) => (
+          <button key={c} class={i === value ? 'on' : ''} style={{ background: c }} onClick={() => onPick(i)} aria-label={label + ' ' + (i + 1)} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Spiel                                                               */
+/* ------------------------------------------------------------------ */
+
+interface Hud {
+  beers: number;
+  bladder: number;
+  fx: { emoji: string; left: number }[];
+  phase: Game['phase'];
+  clock: string;
+  toasts: Game['toasts'];
+  place: string;
+  players: { name: string; beers: number; me: boolean }[];
+  standings: Game['standings'];
+  drinking: boolean;
+}
+
+function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; profile: Profile; onExit: () => void }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gameRef = useRef<Game>();
+  const [hud, setHud] = useState<Hud | null>(null);
+  const [hideResults, setHideResults] = useState(false);
+  const isHost = !net.online || net.meta.host === net.uid;
+
+  useEffect(() => {
+    const game = new Game(net, { name: profile.name.trim(), look: profile.look }, { bots });
+    gameRef.current = game;
+    if (import.meta.env.DEV) (window as unknown as { pf: Game }).pf = game;
+    if (!net.online) net.startRound(RULES.roundMs);
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext('2d')!;
+    const keys = new Set<string>();
+    let joy: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
+    let raf = 0;
+    let last = performance.now();
+    let hudAt = 0;
+    let lastPlace = '';
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      canvas.width = Math.round(canvas.clientWidth * dpr);
+      canvas.height = Math.round(canvas.clientHeight * dpr);
+    };
+    resize();
+    addEventListener('resize', resize);
+
+    const kd = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      keys.add(e.key.toLowerCase());
+      if (e.key.startsWith('Arrow')) e.preventDefault();
+    };
+    const ku = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
+    addEventListener('keydown', kd);
+    addEventListener('keyup', ku);
+    const blur = () => keys.clear();
+    addEventListener('blur', blur);
+
+    const dpr = () => canvas.width / canvas.clientWidth;
+    const down = (e: PointerEvent) => {
+      if (joy) return;
+      canvas.setPointerCapture(e.pointerId);
+      const r = canvas.getBoundingClientRect();
+      joy = { id: e.pointerId, ox: (e.clientX - r.left) * dpr(), oy: (e.clientY - r.top) * dpr(), x: 0, y: 0 };
+    };
+    const move = (e: PointerEvent) => {
+      if (!joy || e.pointerId !== joy.id) return;
+      const r = canvas.getBoundingClientRect();
+      const R = 48 * dpr();
+      let dx = ((e.clientX - r.left) * dpr() - joy.ox) / R;
+      let dy = ((e.clientY - r.top) * dpr() - joy.oy) / R;
+      const l = Math.hypot(dx, dy);
+      if (l > 1) {
+        dx /= l;
+        dy /= l;
+      }
+      joy.x = dx;
+      joy.y = dy;
+    };
+    const up = (e: PointerEvent) => {
+      if (joy && e.pointerId === joy.id) joy = null;
+    };
+    canvas.addEventListener('pointerdown', down);
+    canvas.addEventListener('pointermove', move);
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+
+    const loop = (t: number) => {
+      const dt = Math.min(50, t - last);
+      last = t;
+      let ix = 0;
+      let iy = 0;
+      if (keys.has('arrowleft') || keys.has('a')) ix -= 1;
+      if (keys.has('arrowright') || keys.has('d')) ix += 1;
+      if (keys.has('arrowup') || keys.has('w')) iy -= 1;
+      if (keys.has('arrowdown') || keys.has('s')) iy += 1;
+      if (joy) {
+        ix = joy.x;
+        iy = joy.y;
+      }
+      game.update(dt, { x: ix, y: iy });
+      render(ctx, game, { W: canvas.width, H: canvas.height, dpr: dpr(), joy });
+
+      const place = MAPS[game.self.map].name;
+      if (place !== lastPlace) {
+        if (lastPlace) game.toast(place, undefined, game.self.map === 'stadt' ? '🏘️' : '🚪');
+        lastPlace = place;
+      }
+      if (t - hudAt > 150) {
+        hudAt = t;
+        setHud(makeHud(game));
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+
+    // Bildschirm wach halten
+    let lock: WakeLockSentinel | null = null;
+    navigator.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => undefined);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      removeEventListener('resize', resize);
+      removeEventListener('keydown', kd);
+      removeEventListener('keyup', ku);
+      removeEventListener('blur', blur);
+      lock?.release();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (hud?.phase === 'running') setHideResults(false);
+  }, [hud?.phase]);
+
+  const startRound = () => {
+    net.startRound(RULES.roundMs);
+    setHideResults(true);
+  };
+
+  return (
+    <main class="pf-game">
+      <canvas ref={canvasRef} class="pf-canvas" />
+      {hud && (
+        <>
+          <div class="pf-hud-top">
+            <button class="pf-x" onClick={onExit} aria-label="Verlassen">
+              ✕
+            </button>
+            <div class="pf-score">
+              <span>🍺</span>
+              <b>{hud.beers}</b>
+            </div>
+            <div class={`pf-clock ${hud.phase}`}>{hud.clock}</div>
+            {net.code && <div class="pf-code">Code {net.code}</div>}
+          </div>
+          <div class="pf-hud-left">
+            <div class="pf-bladder" title="Blase">
+              {Array.from({ length: RULES.bladder }, (_, i) => (
+                <i key={i} class={i < hud.bladder ? 'full' : ''} />
+              ))}
+            </div>
+            {hud.fx.map((f) => (
+              <span key={f.emoji} class="pf-fx">
+                {f.emoji} {f.left}s
+              </span>
+            ))}
+          </div>
+          <div class="pf-board">
+            {hud.players.slice(0, 5).map((p, i) => (
+              <div key={p.name + i} class={p.me ? 'me' : ''}>
+                <span>{i + 1}.</span> {p.name} <b>{p.beers}</b>
+              </div>
+            ))}
+          </div>
+          <div class="pf-toasts">
+            {hud.toasts.map((t) => (
+              <div key={t.id} class={`pf-toast ${t.bad ? 'bad' : ''}`}>
+                <span class="pf-toast-emoji">{t.emoji}</span>
+                <div>
+                  <b>{t.text}</b>
+                  {t.sub && <small>{t.sub}</small>}
+                </div>
+              </div>
+            ))}
+          </div>
+          {(hud.phase === 'free' || (hud.phase === 'ended' && hideResults)) && isHost && (
+            <button class="btn gold pf-start" onClick={startRound}>
+              Runde starten ({RULES.roundMs / 60000} Min)
+            </button>
+          )}
+          {hud.phase === 'free' && !isHost && <div class="pf-wait">Freies Rumlaufen, der Gastgeber startet die Runde</div>}
+          {hud.phase === 'ended' && hud.standings && !hideResults && <Results standings={hud.standings} isHost={isHost} onAgain={startRound} onClose={() => setHideResults(true)} />}
+        </>
+      )}
+    </main>
+  );
+}
+
+function makeHud(g: Game): Hud {
+  const now = g.now();
+  const m = g.net.meta;
+  let clock = 'Freies Spiel';
+  if (g.phase === 'countdown') clock = `Start in ${Math.ceil(((m.roundStart ?? now) - now) / 1000)}`;
+  if (g.phase === 'running') {
+    const s = Math.max(0, Math.ceil(((m.roundEnd ?? now) - now) / 1000));
+    clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+  if (g.phase === 'ended') clock = 'Runde vorbei';
+  const fx: Hud['fx'] = [];
+  const emo = { fisch: '🐟', gyros: '🍝', charly: '✨', mett: '🥖' } as const;
+  for (const k of Object.keys(emo) as (keyof typeof emo)[]) {
+    const until = g.self.fx[k];
+    if (until && until > now) fx.push({ emoji: emo[k], left: Math.ceil((until - now) / 1000) });
+  }
+  const players = [g.self, ...g.bots, ...g.remoteActors()].map((a) => ({ name: a.name, beers: a.beers, me: a === g.self })).sort((a, b) => b.beers - a.beers);
+  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, players, standings: g.standings, drinking: g.self.drinking > 0 };
+}
+
+function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullable<Game['standings']>; isHost: boolean; onAgain: () => void; onClose: () => void }) {
+  const king = standings[0];
+  return (
+    <div class="pf-results">
+      <div class="pf-results-card">
+        <p class="eyebrow">Bierkönig von Pfingsten</p>
+        <div class="pf-king">
+          <Sprite look={king.look} dir={0} scale={5} drinking />
+          <span class="pf-crown">👑</span>
+        </div>
+        <h2>{king.name}</h2>
+        <p class="hint">{king.beers} Biere</p>
+        <ol class="pf-ranking">
+          {standings.map((s) => (
+            <li key={s.id} class={s.me ? 'me' : ''}>
+              <span>{s.name}</span>
+              <b>{s.beers} 🍺</b>
+            </li>
+          ))}
+        </ol>
+        {isHost && (
+          <button class="btn gold" onClick={onAgain}>
+            Nochmal
+          </button>
+        )}
+        <button class="btn grey" onClick={onClose}>
+          Weiter rumlaufen
+        </button>
+      </div>
+    </div>
+  );
+}
