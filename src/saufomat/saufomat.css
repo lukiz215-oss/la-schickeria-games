@@ -1,0 +1,269 @@
+/* La Schickeria Saufomat vom Weihnaxtmann: Spielautomat über den ganzen Handy-Bildschirm.
+   Alle Maße in em: der Automat ist 20em breit und skaliert über --u auf jede Bildschirmgröße. */
+.sf {
+  --u: min(calc(100vw / 20), calc(100dvh / 37.6));
+  --top: max(2.4em, calc(env(safe-area-inset-top) + 1.6em));
+  --rot: #c0142f;
+  --rot-dunkel: #5e0715;
+  --gruen: #0f5a35;
+  --gruen-dunkel: #06331d;
+  --gold: #f2c14e;
+  --gold-hell: #ffe7a3;
+  --chrom: linear-gradient(90deg, #7c818b 0%, #f4f6fa 18%, #b5bac4 40%, #ffffff 58%, #9ca1ab 80%, #6f747e 100%);
+  --chrom-v: linear-gradient(180deg, #ffffff 0%, #c3c8d1 35%, #8d929c 60%, #e7eaef 100%);
+  --goldleiste: linear-gradient(180deg, #fff3c4 0%, #f2c14e 35%, #a7741a 70%, #f6d27a 100%);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-size: var(--u);
+  display: flex;
+  justify-content: center;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 8%, #fff9, transparent),
+    radial-gradient(1.5px 1.5px at 78% 4%, #fff9, transparent),
+    radial-gradient(1px 1px at 44% 3%, #fff7, transparent),
+    radial-gradient(1px 1px at 92% 12%, #fff6, transparent),
+    linear-gradient(180deg, #050a1c 0%, #0b1530 100%);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+/* ---------- Schnee ---------- */
+.sf-snow { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.sf-snow i { position: absolute; top: -2em; border-radius: 50%; background: #fff; opacity: 0.8; filter: blur(0.4px); animation: sf-fall linear infinite; }
+@keyframes sf-fall { to { transform: translate(var(--drift), 110dvh); } }
+
+/* ---------- Navigation ---------- */
+.sf-nav { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 8px; display: flex; gap: 8px; z-index: 7; font-size: 16px; }
+.sf-nav a, .sf-nav button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #ffffff18; border: 1px solid #ffffff2a; color: #fff; text-decoration: none; font-size: 16px; line-height: 1; cursor: pointer; backdrop-filter: blur(8px); padding: 0; }
+
+/* ---------- Automat ---------- */
+.sf-machine { position: relative; width: 20em; height: 100%; display: flex; flex-direction: column; padding-top: var(--top); }
+.sf-star { position: absolute; top: calc(var(--top) - 2.2em); left: 50%; transform: translateX(-50%); font-size: 2.3em; line-height: 1; color: var(--gold); text-shadow: 0 0 0.3em #ffd75e, 0 0 0.8em #ffb800aa, 0 0.04em 0 #a7741a; animation: sf-glow 1.6s ease-in-out infinite; z-index: 4; }
+.sf-spin .sf-star { animation-duration: 0.35s; }
+@keyframes sf-glow { 50% { opacity: 0.6; text-shadow: 0 0 0.15em #ffd75e, 0 0.04em 0 #a7741a; } }
+
+/* Kuppel */
+.sf-dome {
+  position: relative;
+  flex: none;
+  height: 11em;
+  padding-top: 1.35em;
+  text-align: center;
+  border: 0.3em solid #d9a53a;
+  border-bottom: 0;
+  border-radius: 10em 10em 0 0 / 8.2em 8.2em 0 0;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 35%, #ff4a64 0%, transparent 70%),
+    linear-gradient(90deg, #0005 0%, transparent 14%, transparent 86%, #0006 100%),
+    linear-gradient(180deg, var(--rot) 0%, var(--rot-dunkel) 100%);
+  box-shadow: inset 0 0.3em 0 #ffffff30, inset 0 -1em 1.2em -0.6em #0008, 0 -0.1em 0 0.12em #fff3c455;
+}
+.sf-dome-gloss { position: absolute; left: 14%; right: 14%; top: 0.5em; height: 2.6em; border-radius: 50%; background: linear-gradient(180deg, #ffffff55, #ffffff00); pointer-events: none; }
+.sf-dome::before {
+  content: '';
+  position: absolute;
+  left: 22%; right: 22%; top: -0.8em; height: 1.4em;
+  background:
+    radial-gradient(circle at 10% 75%, #fff 0.5em, transparent 0.53em),
+    radial-gradient(circle at 30% 48%, #fff 0.72em, transparent 0.75em),
+    radial-gradient(circle at 70% 48%, #fff 0.72em, transparent 0.75em),
+    radial-gradient(circle at 90% 75%, #fff 0.5em, transparent 0.53em);
+  filter: drop-shadow(0 0.15em 0.1em #0004);
+  z-index: 1;
+}
+.sf-lights { position: absolute; inset: 0.15em 0.25em 0; pointer-events: none; }
+.sf-lights i { position: absolute; width: 0.6em; height: 0.6em; border-radius: 50%; transform: translate(-50%, -50%); animation: sf-blink 1s steps(2, jump-none) infinite; box-shadow: inset -0.08em -0.1em 0.12em #0006, inset 0.08em 0.08em 0.1em #fff8; }
+.sf-lights i.c0 { background-color: #ff3b4f; filter: drop-shadow(0 0 0.25em #ff3b4f); }
+.sf-lights i.c1 { background-color: #3dff8a; filter: drop-shadow(0 0 0.25em #3dff8a); }
+.sf-lights i.c2 { background-color: #ffd23d; filter: drop-shadow(0 0 0.25em #ffd23d); }
+.sf-lights i.c3 { background-color: #4fb4ff; filter: drop-shadow(0 0 0.25em #4fb4ff); }
+.sf-spin .sf-lights i { animation-duration: 0.22s; }
+@keyframes sf-blink { 0% { opacity: 1; } 100% { opacity: 0.3; filter: none; } }
+
+.sf-logo { position: relative; display: block; height: 4.1em; width: auto; margin: 0 auto; filter: drop-shadow(0 0.12em 0.1em #0008) drop-shadow(0 0 0.5em #ffd77a44); }
+.sf-title {
+  position: relative;
+  margin: 0.08em 0 0;
+  font-size: 2.35em;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #fff8e6;
+  text-shadow: 0 0.03em 0 #f2c14e, 0 0.06em 0 #d39a28, 0 0.09em 0 #9a6b12, 0 0.12em 0 #5c3d00, 0 0.2em 0.25em #000b;
+  font-family: 'Arial Black', 'Helvetica Neue', Impact, system-ui, sans-serif;
+}
+.sf-ribbon { position: relative; display: inline-block; margin-top: 0.35em; filter: drop-shadow(0 0.12em 0.08em #0008); }
+.sf-ribbon span {
+  display: block;
+  padding: 0.08em 1.2em 0.16em;
+  font-family: 'Snell Roundhand', 'Brush Script MT', 'Segoe Script', cursive;
+  font-size: 1.1em;
+  font-style: italic;
+  font-weight: 700;
+  color: var(--rot-dunkel);
+  background: var(--goldleiste);
+  clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%);
+}
+
+/* ---------- Weihnachtsmann ---------- */
+.sf-santa { position: absolute; left: 0.1em; top: calc(var(--top) - 2.6em); width: 5.6em; z-index: 5; transform-origin: 50% 95%; animation: sf-sway 3.4s ease-in-out infinite; }
+.sf-santa.prost { animation: sf-sway 3.4s ease-in-out infinite, sf-hopp 0.45s ease-out 3; }
+.sf-santa-svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* Trink-Zyklus: Krug zum Mund, Kopf nach hinten, absetzen, hicks */
+.sf-santa-arm { transform-box: view-box; transform-origin: 78px 86px; animation: sf-trinken 5s ease-in-out infinite; }
+.sf-santa-head { transform-box: view-box; transform-origin: 52px 72px; animation: sf-kopf 5s ease-in-out infinite; }
+@keyframes sf-trinken {
+  0%, 12% { transform: rotate(0deg); }
+  24% { transform: rotate(-66deg); }
+  30% { transform: rotate(-72deg); }
+  36% { transform: rotate(-68deg); }
+  42% { transform: rotate(-74deg); }
+  52% { transform: rotate(-4deg); }
+  58%, 100% { transform: rotate(0deg); }
+}
+@keyframes sf-kopf {
+  0%, 12% { transform: rotate(3deg); }
+  26%, 44% { transform: rotate(-12deg) translateY(-1px); }
+  56% { transform: rotate(6deg); }
+  66% { transform: rotate(-3deg) translateY(-2px); }
+  72% { transform: rotate(5deg); }
+  86% { transform: rotate(-4deg); }
+  100% { transform: rotate(3deg); }
+}
+@keyframes sf-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg) translateX(0.12em); } }
+@keyframes sf-hopp { 50% { translate: 0 -0.5em; } }
+.sf-hicks { position: absolute; left: 5.2em; top: 0.6em; font-size: 0.72em; font-weight: 800; font-style: italic; color: #fff; background: #ffffff26; border: 1px solid #ffffff44; border-radius: 1em; padding: 0.1em 0.6em; white-space: nowrap; opacity: 0; animation: sf-hicks 5s ease-in-out infinite; }
+@keyframes sf-hicks { 0%, 60%, 84%, 100% { opacity: 0; transform: translateY(0.4em) scale(0.8); } 64%, 80% { opacity: 1; transform: translateY(0) rotate(-6deg) scale(1); } }
+
+/* ---------- Gehäuse ---------- */
+.sf-body {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 3.1em;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: 'front lever' 'base base' 'kick kick';
+  column-gap: 0.35em;
+  padding: 0.75em 0.75em 0;
+  background:
+    linear-gradient(90deg, #0007 0%, #0000 7%, #ffffff12 12%, #0000 20%, #0000 93%, #0008 100%),
+    linear-gradient(180deg, var(--rot) 0%, #8e0c22 60%, var(--rot-dunkel) 100%);
+  border-left: 0.3em solid #d9a53a;
+  border-right: 0.3em solid #b8862c;
+  box-shadow: inset 0 0.25em 0 #fff3c4aa, inset 0 0.4em 0.4em -0.2em #0008;
+}
+.sf-rivet { position: absolute; width: 0.45em; height: 0.45em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #b0b5bf 50%, #5a5f69); box-shadow: 0 0.05em 0.08em #000a; z-index: 1; }
+.sf-rivet.tl { left: 0.2em; top: 0.4em; } .sf-rivet.tr { right: 0.2em; top: 0.4em; }
+.sf-rivet.bl { left: 0.2em; bottom: 2.1em; } .sf-rivet.br { right: 0.2em; bottom: 2.1em; }
+.sf-front { grid-area: front; display: flex; flex-direction: column; gap: 0.6em; min-width: 0; }
+
+/* Walzenfenster mit echter 3D-Walze */
+.sf-window-frame { position: relative; padding: 0.95em 0.5em; border-radius: 0.9em; background: var(--chrom); box-shadow: 0 0.25em 0.5em #000a, inset 0 0.1em 0 #fff, inset 0 -0.15em 0.1em #0005; }
+.sf-window { position: relative; height: 8.2em; overflow: hidden; border-radius: 0.45em; background: #120306; box-shadow: inset 0 0 0 0.12em #0009; }
+.sf-reel { position: absolute; left: 0; right: 0; top: 50%; height: 4.6em; margin-top: -2.3em; }
+.sf-cell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15em;
+  padding: 0 0.8em;
+  will-change: transform;
+  background: linear-gradient(180deg, #efe7d3 0%, #fffdf6 30%, #fffdf6 70%, #efe7d3 100%);
+  border-top: 0.06em solid #00000026;
+}
+.sf-sym { font-size: 2.3em; line-height: 1.05; filter: drop-shadow(0 0.04em 0.03em #0006); }
+.sf-name { font-size: 0.82em; font-weight: 900; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.1; text-align: center; color: var(--rot); font-family: 'Arial Black', system-ui, sans-serif; }
+.sf-cell.win .sf-sym { animation: sf-pop 0.6s ease-out 3; }
+@keyframes sf-pop { 40% { transform: scale(1.22) rotate(-6deg); } }
+.sf-glass {
+  position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background:
+    linear-gradient(180deg, #000b 0%, #0004 18%, #0000 32%, #0000 68%, #0004 82%, #000b 100%),
+    linear-gradient(90deg, #0005 0%, #0000 10%, #0000 90%, #0005 100%),
+    linear-gradient(112deg, #fff0 28%, #ffffff3d 36%, #fff0 44%, #fff0 62%, #ffffff1f 66%, #fff0 70%);
+}
+.sf-payline { position: absolute; top: 50%; width: 0; height: 0; border: 0.5em solid transparent; transform: translateY(-50%); z-index: 2; filter: drop-shadow(0 0 0.25em #ffd23d); }
+.sf-payline.l { left: -0.05em; border-left-color: var(--gold); }
+.sf-payline.r { right: -0.05em; border-right-color: var(--gold); }
+.sf-done .sf-window-frame { animation: sf-flash 0.5s ease-in-out 4; }
+@keyframes sf-flash { 50% { box-shadow: 0 0 1.4em 0.3em #ffd23d, inset 0 0.1em 0 #fff; } }
+
+.sf-bulbs { position: absolute; left: 0.9em; right: 0.9em; display: flex; justify-content: space-between; }
+.sf-bulbs.top { top: 0.22em; } .sf-bulbs.bottom { bottom: 0.22em; }
+.sf-bulbs i { width: 0.5em; height: 0.5em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffbe8, #ffd23d 45%, #c98a00); box-shadow: 0 0 0.35em #ffd23d; animation: sf-chase 1.2s steps(1) infinite; }
+.sf-spin .sf-bulbs i { animation-duration: 0.3s; }
+@keyframes sf-chase { 50% { background: radial-gradient(circle at 35% 30%, #fff, #a08a5a 50%, #5c4a24); box-shadow: none; } }
+
+/* Kleiner Bildschirm */
+.sf-lcd-bezel { position: relative; padding: 0.45em; border-radius: 0.6em; background: linear-gradient(180deg, #3a3a40, #141416 60%, #0b0b0c); box-shadow: inset 0 0.08em 0 #fff4, 0 0.2em 0.35em #000a; }
+.sf-screw { position: absolute; width: 0.28em; height: 0.28em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #eee, #777); }
+.sf-screw:nth-child(1) { left: 0.1em; top: 0.1em; } .sf-screw:nth-child(2) { right: 0.1em; top: 0.1em; }
+.sf-screw:nth-child(3) { left: 0.1em; bottom: 0.1em; } .sf-screw:nth-child(4) { right: 0.1em; bottom: 0.1em; }
+.sf-lcd {
+  min-height: 3.9em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 0.45em 0.6em;
+  border-radius: 0.35em;
+  text-align: center;
+  font-family: ui-monospace, 'SF Mono', Menlo, 'Courier New', monospace;
+  font-size: 0.98em;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #8dffa4;
+  text-shadow: 0 0 0.4em #3dff7a99;
+  background:
+    repeating-linear-gradient(180deg, #ffffff07 0 2px, transparent 2px 4px),
+    radial-gradient(ellipse at 50% 40%, #0d3018, #041208);
+  box-shadow: inset 0 0.2em 0.5em #000c;
+}
+.sf-cursor { animation: sf-cursor 0.9s steps(1) infinite; margin-left: 0.1em; }
+@keyframes sf-cursor { 50% { opacity: 0; } }
+.sf-idle .sf-lcd span:first-child { animation: sf-cursor 1.6s steps(1) infinite; }
+
+/* Sockel */
+.sf-base {
+  grid-area: base;
+  margin: 0.7em 0 0.6em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0.6em 0.7em 0.8em;
+  border-radius: 0.7em;
+  background: linear-gradient(180deg, var(--gruen), var(--gruen-dunkel));
+  border: 0.16em solid #d9a53a;
+  box-shadow: inset 0 0.12em 0 #fff4, inset 0 -0.3em 0.5em #0006, 0 0.15em 0.3em #0008;
+}
+.sf-holly { font-family: 'Snell Roundhand', 'Brush Script MT', 'Segoe Script', cursive; font-style: italic; font-weight: 700; font-size: 1.05em; color: var(--gold-hell); text-shadow: 0 0.08em 0 #0008; }
+.sf-tray { position: relative; width: 62%; height: 1.4em; border-radius: 0.25em 0.25em 0.6em 0.6em; background: linear-gradient(180deg, #000 0%, #1b1b1b 70%, #3a3a3a 100%); box-shadow: inset 0 0.35em 0.35em #000, 0 0 0 0.16em #c9ccd3, 0 0.25em 0.3em #000a; }
+.sf-tray-lip { position: absolute; left: -0.16em; right: -0.16em; bottom: -0.5em; height: 0.5em; border-radius: 0 0 0.4em 0.4em; background: var(--chrom-v); }
+.sf-kick { grid-area: kick; margin: 0 -1.05em; height: calc(1.3em + env(safe-area-inset-bottom)); background: var(--chrom-v); box-shadow: inset 0 0.08em 0 #fff, 0 -0.1em 0.2em #0008; }
+
+/* ---------- Hebel auf dem Gehäuse ---------- */
+.sf-lever { grid-area: lever; position: relative; align-self: start; height: 10.1em; width: 100%; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; font-size: 1em; z-index: 3; }
+.sf-lever:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 0.8em; }
+/* Chromplatte mit Führungsschlitz */
+.sf-lever-slot { position: absolute; left: 50%; top: 1.2em; bottom: 0.6em; width: 2.1em; transform: translateX(-50%); border-radius: 1.05em; background: var(--chrom); box-shadow: 0 0.2em 0.4em #000a, inset 0 0.1em 0 #fff; }
+.sf-lever-slot::after { content: ''; position: absolute; left: 50%; top: 0.6em; bottom: 0.6em; width: 0.55em; transform: translateX(-50%); border-radius: 0.3em; background: linear-gradient(90deg, #000, #333 50%, #000); box-shadow: inset 0 0.1em 0.2em #000; }
+.sf-lever-arm { position: absolute; left: 50%; top: 5.05em; width: 0; height: 0; }
+.sf-lever-rod { position: absolute; left: -0.26em; width: 0.52em; border-radius: 0.3em; background: linear-gradient(90deg, #5d626c, #f6f7fa 40%, #9aa0aa 75%, #5d626c); box-shadow: 0 0.1em 0.2em #0008; }
+.sf-lever-hub { position: absolute; left: 0; top: 0; width: 1.6em; height: 1.6em; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 35% 30%, #fff, #a4a9b3 55%, #4d525c); box-shadow: 0 0.15em 0.3em #000a; }
+/* Knauf als Christbaumkugel */
+.sf-lever-knob { position: absolute; left: 0; width: 2.5em; height: 2.5em; border-radius: 50%; z-index: 1; background: radial-gradient(circle at 34% 28%, #fff 0%, #ffc4cd 6%, #ff3550 22%, #c3102c 55%, #5a000d 100%); box-shadow: 0 0.3em 0.5em #000a, 0 0 0.8em #ff355055; }
+.sf-lever-knob::before { content: ''; position: absolute; left: 50%; top: -0.3em; width: 0.75em; height: 0.42em; transform: translateX(-50%); border-radius: 0.15em; background: linear-gradient(90deg, #a87a1e, #ffe08a, #a87a1e); }
+.sf-lever.locked { cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-snow, .sf-hicks { display: none; }
+  .sf-santa, .sf-santa-head, .sf-santa-arm { animation: none; }
+}

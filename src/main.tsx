@@ -6,6 +6,7 @@ import { Play } from './views/Play';
 import { Screen } from './views/Screen';
 import './style.css';
 
+const Saufomat = lazy(() => import('./saufomat/Saufomat').then((m) => ({ default: m.Saufomat })));
 const Demo = lazy(() => import('./demo/Demo').then((m) => ({ default: m.Demo })));
 
 /** Fängt Darstellungsfehler ab, damit ein Fehler nie den ganzen Bildschirm leer lässt; nach kurzer Zeit wird neu gezeichnet. */
@@ -33,6 +34,8 @@ function App() {
       return <Screen code={route.code} />;
     case 'demo':
       return <Suspense fallback={<main class="screen"><p class="hint">Demo lädt …</p></main>}><Demo /></Suspense>;
+    case 'saufomat':
+      return <Suspense fallback={<main class="screen"><p class="hint">Saufomat lädt …</p></main>}><Saufomat /></Suspense>;
     default:
       return (
         <main class="screen home">
@@ -47,6 +50,13 @@ function App() {
             <span>
               <strong>Demo ansehen</strong>
               <small>So läuft ein Abend: Spiele, Glücksrad, Finale</small>
+            </span>
+          </a>
+          <a class="demo-teaser saufomat-teaser" href="#/saufomat">
+            <span class="demo-play">🎅</span>
+            <span>
+              <strong>Saufomat vom Weihnaxtmann</strong>
+              <small>Hebel ziehen, Walze dreht, Anweisung gilt</small>
             </span>
           </a>
         </main>
