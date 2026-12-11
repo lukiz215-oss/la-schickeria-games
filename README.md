@@ -6,6 +6,15 @@ Browser-Partyspiel: Host legt ein Spiel an, Gäste treten per QR-Code oder 4-ste
 - Frontend: Vite + TypeScript + Preact, statisch auf GitHub Pages
 - Echtzeit: Firebase Realtime Database + Anonymous Auth (Gratis-Tarif Spark)
 
+## Pfingsten (`#/pfingsten`)
+
+Top-down-Stadtspiel zum Wildeshauser Gildefest. Code in `src/pfingsten/`:
+
+- `map.ts`: Stadtkarte (nach Skizze), Innenräume als Text-Raster, Item-Plätze, Ordnungsamt-Route. Hier wird die Karte angepasst.
+- `art.ts`: komplette Pixelgrafik im Code (Stadt 16 px je Kachel, Innenräume 32 px), Avatare im Gilde-Look.
+- `engine.ts`: Spiellogik, alle Zahlen zum Feintunen in `RULES`.
+- `net.ts`: Probewelt lokal mit Bots oder gemeinsame Welt über Firebase (`pfingsten/<code>`).
+
 ## Einrichten
 
 1. **Firebase-Projekt** auf https://console.firebase.google.com anlegen (Google Analytics nicht nötig).

@@ -1,0 +1,196 @@
+/** Zeichnet die Welt auf das Canvas: Karte, Gegenstände, Figuren, Namen. */
+import { avatarSprite, itemSprite, npcSprite, type NpcKind, paintMap, SPR_H, SPR_W } from './art';
+import { type Actor, type Game, RULES } from './engine';
+import { BUILDINGS, MAPS, type MapId, SLOTS } from './map';
+
+const statics = new Map<MapId, HTMLCanvasElement>();
+function staticOf(id: MapId) {
+  let c = statics.get(id);
+  if (!c) {
+    c = paintMap(MAPS[id]);
+    statics.set(id, c);
+  }
+  return c;
+}
+
+/** Feste Figuren in den Innenräumen (Wirt, Koch, Band). */
+function insideNpcs(map: MapId, t: number): { kind: NpcKind; x: number; y: number; dir: number; frame: number }[] {
+  const pace = (a: number, b: number, speed: number) => {
+    const span = b - a;
+    const p = ((t / 1000) * speed) % (span * 2);
+    return p < span ? { v: a + p, d: 2 } : { v: b - (p - span), d: 1 };
+  };
+  const fr = Math.floor(t / 180) % 2 ? 1 : 2;
+  switch (map) {
+    case 'brasserie': {
+      const p = pace(1.5, 11.5, 0.9);
+      return [{ kind: 'wirt', x: p.v, y: 2.75, dir: p.d, frame: fr }];
+    }
+    case 'zorbas':
+      return [{ kind: 'koch', x: 3.5, y: 2.75, dir: 0, frame: 0 }];
+    case 'ratskeller': {
+      const p = pace(1.5, 6.5, 0.7);
+      return [{ kind: 'wirt', x: p.v, y: 2.75, dir: p.d, frame: fr }];
+    }
+    case 'zelt': {
+      const p = pace(3.5, 12.5, 1.2);
+      const bounce = Math.floor(t / 300) % 2;
+      return [
+        { kind: 'wirt', x: 27, y: p.v, dir: p.d === 2 ? 0 : 3, frame: fr },
+        { kind: 'band', x: 12.5, y: 3.4, dir: 0, frame: bounce ? 1 : 0 },
+        { kind: 'band', x: 15, y: 3.2, dir: 0, frame: bounce ? 0 : 2 },
+        { kind: 'band', x: 17.5, y: 3.4, dir: 0, frame: bounce ? 2 : 0 },
+      ];
+    }
+    default:
+      return [];
+  }
+}
+
+export interface View {
+  W: number;
+  H: number;
+  dpr: number;
+  joy: { ox: number; oy: number; x: number; y: number } | null;
+}
+
+export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
+  const me = g.self;
+  const map = MAPS[me.map];
+  const outside = map.style === 'stadt';
+  const res = outside ? 16 : 32;
+  const short = Math.min(v.W, v.H);
+  const baseTile = Math.max(16, short / (v.W > v.H ? 14 : 11));
+  // Stadt: ganzzahlig skaliert (scharfe Pixel). Innen: näher dran und doppelt so fein gezeichnet.
+  const k = outside ? Math.max(1, Math.round(baseTile / res)) : Math.max(0.5, (baseTile * map.zoom) / res);
+  const tile = k * res; // Gerätepixel je Kachel
+  const ps = tile / 16; // Gerätepixel je Figuren-Pixel
+
+  const mapW = map.w * tile;
+  const mapH = map.h * tile;
+  let camX = me.x * tile - v.W / 2;
+  let camY = me.y * tile - v.H / 2;
+  camX = mapW <= v.W ? (mapW - v.W) / 2 : Math.max(0, Math.min(mapW - v.W, camX));
+  camY = mapH <= v.H ? (mapH - v.H) / 2 : Math.max(0, Math.min(mapH - v.H, camY));
+  camX = Math.round(camX);
+  camY = Math.round(camY);
+  const sx = (x: number) => Math.round(x * tile - camX);
+  const sy = (y: number) => Math.round(y * tile - camY);
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = outside ? '#2a2420' : '#0d0a08';
+  ctx.fillRect(0, 0, v.W, v.H);
+
+  // Karte (nur der sichtbare Ausschnitt)
+  const st = staticOf(me.map);
+  const srcX = Math.max(0, camX / k);
+  const srcY = Math.max(0, camY / k);
+  const srcW = Math.min(st.width - srcX, v.W / k);
+  const srcH = Math.min(st.height - srcY, v.H / k);
+  if (srcW > 0 && srcH > 0) ctx.drawImage(st, srcX, srcY, srcW, srcH, Math.round(srcX * k - camX), Math.round(srcY * k - camY), srcW * k, srcH * k);
+
+  const now = g.now();
+  const t = Date.now();
+
+  // Gegenstände
+  for (const s of SLOTS) {
+    if (s.map !== me.map || !g.isAvailable(s)) continue;
+    const bob = Math.sin(t / 300 + s.x * 3) * 1.5;
+    const spr = itemSprite(s.kind);
+    const special = s.kind !== 'bier';
+    const x = sx(s.x) - 8 * ps;
+    const y = sy(s.y) - 12 * ps + bob * ps;
+    if (special) {
+      ctx.fillStyle = `rgba(255, 220, 120, ${0.25 + 0.15 * Math.sin(t / 200)})`;
+      ctx.beginPath();
+      ctx.arc(sx(s.x), sy(s.y) - 4 * ps, 10 * ps, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(sx(s.x), sy(s.y) + 3 * ps, 5 * ps, 2 * ps, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(spr, x, y, 16 * ps, 16 * ps);
+  }
+
+  // Figuren nach y sortiert
+  type D = { y: number; draw: () => void };
+  const list: D[] = [];
+  const drawSprite = (spr: HTMLCanvasElement, x: number, y: number) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(sx(x), sy(y) + 1 * ps, 6 * ps, 2.5 * ps, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(spr, sx(x) - (SPR_W / 2) * ps, sy(y) - (SPR_H - 2) * ps, SPR_W * ps, SPR_H * ps);
+  };
+  const actors: Actor[] = [me, ...g.bots, ...g.remoteActors()].filter((a) => a.map === me.map);
+  for (const a of actors) {
+    list.push({
+      y: a.y,
+      draw: () => {
+        const frame = a.moving ? (Math.floor(a.anim / 140) % 2 ? 1 : 2) : 0;
+        drawSprite(avatarSprite(a.look, a.dir, frame, a.drinking > 0), a.x, a.y);
+      },
+    });
+  }
+  if (outside) for (const p of g.patrols(now)) list.push({ y: p.y, draw: () => drawSprite(npcSprite('ordnung', p.dir, Math.floor(t / 160) % 2 ? 1 : 2), p.x, p.y) });
+  for (const n of insideNpcs(me.map, t)) list.push({ y: n.y, draw: () => drawSprite(npcSprite(n.kind, n.dir, n.frame), n.x, n.y) });
+  list.sort((a, b) => a.y - b.y).forEach((d) => d.draw());
+
+  // Beschriftungen in Bildschirmauflösung
+  const fs = Math.round(11 * v.dpr);
+  ctx.font = `700 ${fs}px -apple-system, system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const tag = (text: string, x: number, y: number, bg: string, fg = '#fff') => {
+    const w = ctx.measureText(text).width + fs;
+    const h = fs * 1.6;
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+    ctx.fill();
+    ctx.fillStyle = fg;
+    ctx.fillText(text, x, y + 1);
+  };
+  if (outside)
+    for (const b of BUILDINGS) {
+      const lx = b.door ? b.door.x + 0.5 : b.x + b.w / 2;
+      const ly = b.door ? (b.door.y === b.y ? b.y - 0.6 : b.door.y - 0.9) : b.y + b.h - 1.6;
+      const X = sx(lx);
+      const Y = sy(ly);
+      if (X < -200 || Y < -50 || X > v.W + 200 || Y > v.H + 50) continue;
+      tag(b.name, X, Y, b.door ? 'rgba(20,16,10,0.82)' : 'rgba(20,16,10,0.55)', b.door ? '#f6dfa0' : '#ddd');
+    }
+  else for (const w of map.wc) tag('WC', sx(w.x), sy(w.y) - 0.2 * tile, 'rgba(20,16,10,0.75)', '#9fd3ff');
+
+  for (const a of actors) {
+    const X = sx(a.x);
+    const Y = sy(a.y) - (SPR_H + 3) * ps;
+    const isMe = a === me;
+    tag(`${a.name} · ${a.beers}`, X, Y, isMe ? 'rgba(233,196,106,0.95)' : 'rgba(0,0,0,0.6)', isMe ? '#000' : '#fff');
+    if (!a.remote && a.drinking > 0) {
+      const w = 26 * ps;
+      const p = 1 - a.drinking / a.drinkTotal;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(X - w / 2, Y + fs, w, 3 * ps);
+      ctx.fillStyle = '#f2b632';
+      ctx.fillRect(X - w / 2, Y + fs, w * p, 3 * ps);
+    }
+    if (!a.remote && a.bladder >= RULES.bladder && a.peeUntil < now) tag('muss mal!', X, Y - fs * 1.8, 'rgba(30,90,200,0.9)');
+    if (!a.remote && a.peeUntil > now) tag('🚻 …', X, Y - fs * 1.8, 'rgba(30,90,200,0.9)');
+  }
+
+  // Joystick
+  if (v.joy) {
+    const r = 48 * v.dpr;
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 3 * v.dpr;
+    ctx.beginPath();
+    ctx.arc(v.joy.ox, v.joy.oy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath();
+    ctx.arc(v.joy.ox + v.joy.x * r, v.joy.oy + v.joy.y * r, r * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
