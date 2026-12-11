@@ -33,6 +33,10 @@ export const SAUF_OPTIONEN: SaufOption[] = [
   { id: 'neue-regel', titel: 'Neue Regel', symbol: '📜', anweisung: 'Stelle eine Regel auf, die bis zum nächsten Dreh gilt!' },
   { id: 'pause', titel: 'Pause', symbol: '😎', anweisung: 'Lehn dich zurück, diesmal trinkt niemand!' },
   { id: 'linker-nachbar', titel: 'Linker Nachbar', symbol: '👈', anweisung: 'Lass deinen linken Nachbarn einen Shot trinken!' },
+  { id: 'zwischenwasser', titel: 'Zwischenwasser', symbol: '💧', anweisung: 'Verteile ein Wasser an eine Person deiner Wahl!' },
+  { id: 'schoener-charly', titel: 'Schöner Charly', symbol: '🥂', anweisung: 'Trinke einen Charly mit einer Person deiner Wahl!' },
+  { id: 'kuemmer-dich', titel: 'Kümmer dich!', symbol: '🛒', anweisung: 'Besorge Getränke für alle, die noch etwas trinken wollen!' },
+  { id: 'weihnaxtmann', titel: 'Du bist der Weihnaxtmann', symbol: '🎅', anweisung: 'Lass dich bis zur nächsten Runde von allen mit „Weihnaxtmann“ ansprechen!' },
 ];
 
 export const aktiveOptionen = () => SAUF_OPTIONEN.filter((o) => o.aktiv !== false);
