@@ -267,3 +267,6 @@
   .sf-snow, .sf-hicks { display: none; }
   .sf-santa, .sf-santa-head, .sf-santa-arm { animation: none; }
 }
+
+/* Zweiter Weihnaxtmann im Sockel, nur in den Apple-Designs */
+.sf-santa-base { display: none; }

@@ -1,11 +1,14 @@
+import { useId } from 'preact/hooks';
+
 /** Kleiner, beschwipster Weihnachtsmann: sitzt oben auf dem Automaten, schwankt und nimmt immer wieder einen Schluck. */
 export function Santa({ class: cls, prost }: { class?: string; prost?: boolean }) {
+  const wange = `sfWange${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <div class={`${cls ?? ''}${prost ? ' prost' : ''}`} aria-hidden="true">
       <span class="sf-hicks">hicks!</span>
       <svg viewBox="0 0 110 120" class="sf-santa-svg">
         <defs>
-          <radialGradient id="sfCheek" cx="50%" cy="50%" r="50%">
+          <radialGradient id={wange} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stop-color="#ff5a6e" stop-opacity="0.9" />
             <stop offset="100%" stop-color="#ff5a6e" stop-opacity="0" />
           </radialGradient>
@@ -25,8 +28,8 @@ export function Santa({ class: cls, prost }: { class?: string; prost?: boolean }
           <path d="M31 50 C30 72 40 84 52 86 C64 84 74 72 73 50 C68 60 60 64 52 64 C44 64 36 60 31 50 Z" fill="#fafafa" />
           <path d="M40 61 C45 58 50 60 52 62 C54 60 59 58 64 61 C60 64 55 65 52 64 C49 65 44 64 40 61 Z" fill="#ececec" />
           {/* rote Bäckchen */}
-          <circle cx="39" cy="53" r="7" fill="url(#sfCheek)" />
-          <circle cx="65" cy="53" r="7" fill="url(#sfCheek)" />
+          <circle cx="39" cy="53" r="7" fill={`url(#${wange})`} />
+          <circle cx="65" cy="53" r="7" fill={`url(#${wange})`} />
           {/* glasige Augen: schielend, Lider halb zu */}
           <ellipse cx="44" cy="47" rx="4.6" ry="3.8" fill="#fff" />
           <ellipse cx="60" cy="47" rx="4.6" ry="3.8" fill="#fff" />

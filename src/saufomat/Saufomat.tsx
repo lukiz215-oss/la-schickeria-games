@@ -3,6 +3,8 @@ import { aktiveOptionen, ziehe } from './options';
 import { Santa } from './Santa';
 import { klang } from './sound';
 import './saufomat.css';
+import './saufomat-designs.css';
+
 
 type Phase = 'idle' | 'spin' | 'done';
 
@@ -34,7 +36,7 @@ export function Saufomat() {
   useEffect(() => {
     const meta = document.querySelector('meta[name=theme-color]');
     const prev = meta?.getAttribute('content');
-    meta?.setAttribute('content', '#050a1c');
+    meta?.setAttribute('content', '#000000');
     const title = document.title;
     document.title = 'La Schickeria Saufomat';
     return () => {
@@ -120,7 +122,7 @@ export function Saufomat() {
   }
 
   return (
-    <main class={`sf sf-${phase}`}>
+    <main class={`sf sf-${phase} sf-apple sf-d-midnight`}>
       <Schnee />
       <nav class="sf-nav">
         <button type="button" onClick={tonUmschalten} aria-label={ton ? 'Ton aus' : 'Ton an'}>{ton ? '🔊' : '🔇'}</button>
@@ -128,8 +130,6 @@ export function Saufomat() {
       </nav>
 
       <div class="sf-machine">
-        <div class="sf-star" aria-hidden="true">★</div>
-        <Santa class="sf-santa" prost={phase === 'done'} />
 
         <header class="sf-dome">
           <Lichter />
@@ -172,6 +172,7 @@ export function Saufomat() {
           <Hebel onZug={drehen} gesperrt={phase === 'spin'} />
 
           <div class="sf-base">
+            <Santa class="sf-santa-base" prost={phase === 'done'} />
             <div class="sf-holly">❄ Frohes Fest & Prost ❄</div>
             <div class="sf-tray"><div class="sf-tray-lip" /></div>
           </div>
