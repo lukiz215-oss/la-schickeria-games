@@ -3,6 +3,25 @@ import { aktiveOptionen, ziehe } from './options';
 import { Santa } from './Santa';
 import { klang } from './sound';
 import './saufomat.css';
+import './saufomat-designs.css';
+
+/** Designs des Automaten. „klassik“ ist das bunte Weihnachts-Original, die anderen sind ruhiger im Apple-Stil. */
+const DESIGNS = [
+  { id: 'klassik', name: 'Klassik' },
+  { id: 'alu', name: 'Aluminium' },
+  { id: 'glas', name: 'Glas' },
+  { id: 'midnight', name: 'Midnight' },
+] as const;
+type DesignId = (typeof DESIGNS)[number]['id'];
+const istDesign = (d: unknown): d is DesignId => DESIGNS.some((x) => x.id === d);
+
+/** Design aus der Adresse (#/saufomat/glas), sonst das zuletzt gewählte. */
+function startDesign(): DesignId {
+  const ausHash = location.hash.split('/')[2];
+  if (istDesign(ausHash)) return ausHash;
+  const gespeichert = localStorage.getItem('saufomat-design');
+  return istDesign(gespeichert) ? gespeichert : 'klassik';
+}
 
 type Phase = 'idle' | 'spin' | 'done';
 
@@ -112,6 +131,22 @@ export function Saufomat() {
   const text = phase === 'done' ? optionen[idx].anweisung : phase === 'spin' ? '' : 'Zieh am Hebel!';
   const getippt = useTipper(text, phase === 'done');
 
+  const [design, setDesign] = useState<DesignId>(startDesign);
+  const [designHinweis, setDesignHinweis] = useState(0);
+  useEffect(() => {
+    const farbe = { klassik: '#050a1c', alu: '#f5f5f7', glas: '#2a0a10', midnight: '#000000' }[design];
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', farbe);
+  }, [design]);
+
+  function designWechseln() {
+    const i = DESIGNS.findIndex((d) => d.id === design);
+    const neu = DESIGNS[(i + 1) % DESIGNS.length].id;
+    setDesign(neu);
+    localStorage.setItem('saufomat-design', neu);
+    history.replaceState(null, '', `#/saufomat/${neu}`);
+    setDesignHinweis((n) => n + 1);
+  }
+
   function tonUmschalten() {
     const an = !ton;
     setTon(an);
@@ -120,12 +155,18 @@ export function Saufomat() {
   }
 
   return (
-    <main class={`sf sf-${phase}`}>
+    <main class={`sf sf-${phase} sf-d-${design}${design === 'klassik' ? '' : ' sf-apple'}`}>
       <Schnee />
       <nav class="sf-nav">
+        <button type="button" onClick={designWechseln} aria-label="Design wechseln">🎨</button>
         <button type="button" onClick={tonUmschalten} aria-label={ton ? 'Ton aus' : 'Ton an'}>{ton ? '🔊' : '🔇'}</button>
         <a href="#/" aria-label="Schließen">✕</a>
       </nav>
+      {designHinweis > 0 && (
+        <div class="sf-toast" key={designHinweis}>
+          Design: {DESIGNS.find((d) => d.id === design)!.name}
+        </div>
+      )}
 
       <div class="sf-machine">
         <div class="sf-star" aria-hidden="true">★</div>
@@ -172,6 +213,7 @@ export function Saufomat() {
           <Hebel onZug={drehen} gesperrt={phase === 'spin'} />
 
           <div class="sf-base">
+            <Santa class="sf-santa-base" prost={phase === 'done'} />
             <div class="sf-holly">❄ Frohes Fest & Prost ❄</div>
             <div class="sf-tray"><div class="sf-tray-lip" /></div>
           </div>

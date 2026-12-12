@@ -267,3 +267,10 @@
   .sf-snow, .sf-hicks { display: none; }
   .sf-santa, .sf-santa-head, .sf-santa-arm { animation: none; }
 }
+
+/* Kurzer Hinweis beim Design-Wechsel */
+.sf-toast { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 46px); right: 8px; z-index: 8; font: 600 14px/1 -apple-system, system-ui, sans-serif; color: #fff; background: #000000a0; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 9px 14px; border-radius: 999px; animation: sf-toast 1.8s ease forwards; pointer-events: none; }
+@keyframes sf-toast { 0% { opacity: 0; transform: translateY(-6px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* Zweiter Weihnaxtmann im Sockel, nur in den Apple-Designs */
+.sf-santa-base { display: none; }
