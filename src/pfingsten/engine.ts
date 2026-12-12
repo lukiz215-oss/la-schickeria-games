@@ -1,5 +1,5 @@
 /**
- * Spiellogik „Pfingsten“: Bewegen, Bier greifen und trinken, Spezials, Pinkelpause, Ordnungsamt, Runden, Bots.
+ * Spiellogik „Gildehausen“: Bewegen, Bier greifen und trinken, Spezials, Pinkelpause, Ordnungsamt, Runden, Bots.
  * Alle Zahlen zum Feintunen stehen oben in RULES.
  */
 import type { Look } from './art';

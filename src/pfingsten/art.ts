@@ -1,5 +1,5 @@
 /**
- * Pixel-Grafik für „Pfingsten“, komplett im Code gezeichnet (keine fremden Assets).
+ * Pixel-Grafik für „Gildehausen“, komplett im Code gezeichnet (keine fremden Assets).
  * Stadt: 16 Pixel je Kachel. Innenräume: 32 Pixel je Kachel, also doppelt so fein.
  */
 import { BUILDINGS, DOORS, hash, type GameMap, type ItemKind, walkableChar } from './map';

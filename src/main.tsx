@@ -38,7 +38,7 @@ function App() {
     case 'saufomat':
       return <Suspense fallback={<main class="screen"><p class="hint">Saufomat lädt …</p></main>}><Saufomat /></Suspense>;
     case 'pfingsten':
-      return <Suspense fallback={<main class="screen"><p class="hint">Pfingsten lädt …</p></main>}><Pfingsten /></Suspense>;
+      return <Suspense fallback={<main class="screen"><p class="hint">Gildehausen lädt …</p></main>}><Pfingsten /></Suspense>;
     default:
       return (
         <main class="screen home">
@@ -62,10 +62,10 @@ function App() {
               <small>Hebel ziehen, Walze dreht, Anweisung gilt</small>
             </span>
           </a>
-          <a class="demo-teaser pfingsten-teaser" href="#/pfingsten">
-            <span class="demo-play">🎩</span>
+          <a class="demo-teaser pfingsten-teaser" href="#/gildehausen">
+            <img class="demo-play pf-teaser-wappen" src="./gildehausen-wappen.svg" alt="" />
             <span>
-              <strong>Pfingsten</strong>
+              <strong>Gildehausen</strong>
               <small>Gildefest-Stadtspiel: lauf durch Wildeshausen und sammel Biere</small>
             </span>
           </a>

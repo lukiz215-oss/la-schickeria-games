@@ -1,7 +1,8 @@
-/* „Pfingsten“: Gildefest-Stadtspiel. Menü im Schickeria-Stil, Spiel bildschirmfüllend. */
+/* „Gildehausen“ (früher Arbeitstitel Pfingsten): Gildefest-Stadtspiel. Menü im Schickeria-Stil, Spiel bildschirmfüllend. */
 .pf-menu { display: flex; flex-direction: column; gap: 14px; align-items: stretch; max-width: 480px; margin: 0 auto; padding: 20px 20px 48px; text-align: center; }
 .pf-back { align-self: flex-start; color: var(--text-2); text-decoration: none; font-size: 15px; }
 .pf-title { font-size: 44px; letter-spacing: -0.03em; background: linear-gradient(180deg, #fff, #e9c46a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pf-wappen { width: 120px; height: auto; align-self: center; filter: drop-shadow(0 8px 24px rgba(233, 196, 106, 0.25)); }
 .pf-preview { display: flex; justify-content: center; padding: 6px 0; }
 .pf-preview .pf-sprite { filter: drop-shadow(0 10px 18px rgba(233, 196, 106, 0.25)); }
 .pf-sprite { image-rendering: pixelated; }
