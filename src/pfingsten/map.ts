@@ -229,6 +229,9 @@ export function doorTiles(b: Building): { x: number; y: number }[] {
 
 /** Seite einer Tür am Gebäude: oben/unten zuerst, sonst links/rechts. */
 export function doorDir(b: Building, d: { x: number; y: number }): { ox: number; oy: number } {
+  // Eckeingang (abgeschrägte Hausecke)
+  const lx = d.x === b.x, rx = d.x === b.x + b.w - 1, ty = d.y === b.y, by = d.y === b.y + b.h - 1;
+  if ((lx || rx) && (ty || by) && b.w > 1 && b.h > 1) return { ox: lx ? -1 : 1, oy: ty ? -1 : 1 };
   if (d.y === b.y) return { ox: 0, oy: -1 };
   if (d.y === b.y + b.h - 1) return { ox: 0, oy: 1 };
   if (d.x === b.x) return { ox: -1, oy: 0 };

@@ -367,7 +367,11 @@ function sideFacade(ctx: Ctx, b: (typeof BUILDINGS)[number], ox: number, X: numb
   R(ctx, fx, Y, FW, H, zorbas ? '#e3ecb5' : '#a5432e');
   R(ctx, ox > 0 ? fx : fx + FW - 2, Y, 2, H, zorbas ? '#b9c48a' : '#6e2a1e');
   if (!zorbas) for (let r = 2; r < H; r += 4) R(ctx, fx, Y + r, FW, 1, '#8e3826'); // Backstein
-  const doors = doorTiles(b).map((d) => d.y * 16);
+  const all = doorTiles(b);
+  const isCorner = (d: { x: number; y: number }) => (d.x === b.x || d.x === b.x + b.w - 1) && (d.y === b.y || d.y === b.y + b.h - 1);
+  const corners = all.filter(isCorner);
+  const doors = all.filter((d) => !isCorner(d)).map((d) => d.y * 16);
+  const sign = corners.length ? corners[0].y * 16 : doors[0] ?? Y + H / 2;
   const near = (y: number) => doors.some((dy) => y + 12 > dy - 4 && y < dy + 20);
   // Fenster
   for (let wy = Y + 6; wy < Y + H - 14; wy += 20) {
@@ -384,15 +388,54 @@ function sideFacade(ctx: Ctx, b: (typeof BUILDINGS)[number], ox: number, X: numb
     R(ctx, ax, Y + 10, 8, H - 20, '#7a1e1e');
     for (let k = Y + 10; k < Y + H - 10; k += 6) R(ctx, ax, k, 8, 3, '#9a2a2a');
   } else {
-    R(ctx, ax, doors[0] - 22, 8, 16, '#ffffff');
-    R(ctx, ax + 1, doors[0] - 21, 6, 14, '#2563a8');
-    R(ctx, ax + 3, doors[0] - 19, 2, 10, '#ffffff');
+    const sy = corners.length ? sign - 28 : sign - 22;
+    R(ctx, ax, sy, 8, 16, '#ffffff');
+    R(ctx, ax + 1, sy + 1, 6, 14, '#2563a8');
+    R(ctx, ax + 3, sy + 3, 2, 10, '#ffffff');
   }
   // Eingänge
   for (const dy of doors) {
     R(ctx, fx + 3, dy, FW - 6, 16, zorbas ? '#1d4f8f' : '#3a2416');
     R(ctx, fx + 5, dy + 2, FW - 10, 12, zorbas ? '#2a2a2a' : '#ffcf6e');
     if (zorbas) for (let k = 0; k < 3; k++) R(ctx, ox > 0 ? fx + FW + k * 3 : fx - 3 - k * 3, dy - 2, 3, 20, shade('#b0aaa0', -k * 0.08)); // Stufen
+  }
+  // Eckeingang: Hausecke schräg abgeschnitten, Tür in der Schräge, Stufen davor
+  for (const c of corners) {
+    const cx = c.x === b.x ? X : X + W;
+    const cy = c.y === b.y ? Y : Y + H;
+    const sx = cx === X ? 1 : -1;
+    const syy = cy === Y ? 1 : -1;
+    const K = 24;
+    const tri = (k: number, col: string) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + sx * k, cy);
+      ctx.lineTo(cx, cy + syy * k);
+      ctx.fill();
+    };
+    tri(K, '#c2bcb0');
+    tri(K - 6, '#b0aaa0');
+    tri(K - 12, '#9e978b');
+    // Schräge Fassade mit Tür
+    ctx.strokeStyle = zorbas ? '#e3ecb5' : '#a5432e';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(cx + sx * (K + 2), cy);
+    ctx.lineTo(cx, cy + syy * (K + 2));
+    ctx.stroke();
+    ctx.strokeStyle = zorbas ? '#1d4f8f' : '#3a2416';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(cx + sx * (K - 6), cy + syy * 8);
+    ctx.lineTo(cx + sx * 8, cy + syy * (K - 6));
+    ctx.stroke();
+    ctx.strokeStyle = '#2a2a2a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + sx * (K - 8), cy + syy * 9);
+    ctx.lineTo(cx + sx * 9, cy + syy * (K - 8));
+    ctx.stroke();
   }
 }
 
