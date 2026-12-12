@@ -739,11 +739,12 @@ export function paintMap(map: GameMap) {
 }
 
 /* ================================================================== */
-/* Figuren                                                              */
+/* Figuren (36×60 Pixel, doppelt so fein wie die Stadt)                 */
 /* ================================================================== */
 
 export interface Look {
-  g: 'm' | 'w';
+  /** m = Gildebruder, w = Festdame, o = Offizier */
+  g: 'm' | 'w' | 'o';
   flower: number;
   hair: number;
   skin: number;
@@ -753,188 +754,376 @@ export const SKINS = ['#f1c7a3', '#e0ac85', '#b97c55', '#7a4f35'];
 export const HAIRS = ['#2a1c14', '#6b4423', '#d4b06a', '#8c8c8c', '#b0442a'];
 export const FLOWERS = ['#e63946', '#ffd23f', '#4dabf7', '#ffffff', '#f783ac'];
 
+type Top = 'frack' | 'kostuem' | 'uniform' | 'hemd' | 'jacke' | 'landsknecht';
+type Hat = 'zylinder' | 'zylinderKlein' | 'schirm' | 'kappe' | 'koch' | 'none';
+
 interface Person {
   skin: string;
   hair: string;
-  hairStyle: 'short' | 'long' | 'bun';
-  hat: 'zylinder' | 'zylinderKlein' | 'kappe' | 'koch' | 'none';
+  hairStyle: 'short' | 'long';
+  hat: Hat;
   hatColor: string;
   flower?: string;
+  top: Top;
   coat: string;
-  coatHi: string;
-  tails: boolean;
-  skirt: boolean;
   shirt: string;
-  tie: string | null;
   legs: string;
   shoes: string;
-  rifle: boolean;
+  rifle?: boolean;
+  sabre?: boolean;
   vest?: string;
   apron?: string;
   stripe?: string;
+  gloves?: boolean;
 }
 
-/** 18×30 Pixel. Füße unten mittig bei (9, 29). */
-export const SPR_W = 18;
-export const SPR_H = 30;
+/** Sprite-Größe in Pixeln; 2 Sprite-Pixel = 1 Stadt-Pixel. Füße bei (18, FOOT_Y). */
+export const SPR_W = 36;
+export const SPR_H = 60;
+export const SPR_FOOT = 57;
+export const SPR_DENSITY = 2;
+
+const GOLD = '#e0b84a';
+const GOLD_D = '#a8832a';
+
+function drawFlower(P: (x: number, y: number, w: number, h: number, c: string) => void, x: number, y: number, col: string) {
+  P(x + 1, y, 1, 1, col);
+  P(x, y + 1, 3, 1, col);
+  P(x + 1, y + 2, 1, 1, col);
+  P(x + 1, y + 1, 1, 1, col === '#ffd23f' ? '#ff9f1c' : '#ffe066');
+}
 
 function drawPerson(p: Person, dir: number, frame: number, holding: boolean): HTMLCanvasElement {
   const [c, ctx] = canvas(SPR_W, SPR_H);
-  const P = (x: number, y: number, w: number, h: number, col: string) => R(ctx, x + 1, y + 2, w, h, col);
+  const P = (x: number, y: number, w: number, h: number, col: string) => R(ctx, x, y, w, h, col);
   const side = dir === 1 || dir === 2;
   const back = dir === 3;
   const step = frame === 0 ? 0 : frame === 1 ? 1 : -1;
+  const coatHi = shade(p.coat, 0.18);
+  const coatLo = shade(p.coat, -0.35);
+  const skinLo = shade(p.skin, -0.15);
+  const hairHi = shade(p.hair, 0.25);
+  const skirt = p.top === 'kostuem';
+  const tails = p.top === 'frack';
 
-  // Holzgewehr (hinter dem Körper)
-  if (p.rifle && !side) {
-    P(13, 3, 1, 15, '#8a5a2b');
-    P(12, 15, 2, 3, '#6b4423');
-    P(12, 1, 3, 2, p.flower ?? '#e63946');
-    P(13, 0, 1, 1, '#3f8f4a');
+  // ---------- Gegenstände hinter dem Körper ----------
+  if (p.rifle) {
+    const rx = side ? 23 : back ? 7 : 28;
+    P(rx, 7, 2, 36, '#8a5a2b');
+    P(rx, 7, 1, 36, '#a8743c');
+    P(rx - 1, 36, 4, 9, '#6b4423');
+    P(rx, 4, 2, 3, '#555');
+    const f = p.flower ?? '#e63946';
+    drawFlower(P, rx - 3, 0, f);
+    drawFlower(P, rx + 1, 1, f);
+    drawFlower(P, rx - 1, 3, '#ffffff');
+    P(rx - 2, 4, 1, 2, '#3f8f4a');
+    P(rx + 3, 4, 1, 2, '#3f8f4a');
   }
-  if (p.rifle && side) {
-    P(10, 2, 1, 16, '#8a5a2b');
-    P(9, 0, 3, 2, p.flower ?? '#e63946');
+  if (p.sabre && (back || side)) {
+    P(side ? 22 : 26, 40, 2, 15, '#c9ced4');
+    P(side ? 21 : 25, 38, 4, 3, GOLD);
   }
-
-  // Beine / Rock
-  if (p.skirt) {
-    P(5, 18, 6, 1, p.coat);
-    P(4, 19, 8, 3, p.coat);
-    P(4, 21, 8, 1, p.coatHi);
-    const l = side ? [[6, 22], [8, 22]] : [[5, 22], [9, 22]];
-    l.forEach(([lx, ly], i) => {
-      const lift = (i === 0 ? step : -step) > 0 ? 1 : 0;
-      const sx = side ? (i === 0 ? step : -step) : 0;
-      P(lx + sx, ly, 2, 3 - lift, p.legs);
-      P(lx + sx, ly + 3 - lift, 2, 1, p.shoes);
-    });
-  } else {
-    const legs = side ? [6, 8] : [5, 8];
-    legs.forEach((lx, i) => {
-      const s = i === 0 ? step : -step;
-      const lift = s > 0 ? 1 : 0;
-      const sx = side ? s : 0;
-      P(lx + sx, 20, 3, 4 - lift, p.legs);
-      P(lx + sx, 24 - lift, 3, 1, p.shoes);
-      if (side) P(lx + sx + (dir === 1 ? -1 : 0), 24 - lift, 1, 1, p.shoes);
-    });
+  // Fracktaschen hinten
+  if (tails && side) {
+    P(22, 41, 4, 12, p.coat);
+    P(25, 43, 1, 10, coatLo);
+  }
+  if (tails && back) {
+    P(11, 44, 6, 10, p.coat);
+    P(19, 44, 6, 10, p.coat);
+    P(17, 44, 2, 6, coatLo);
   }
 
-  // Körper / Rock (Jacke)
-  const bodyX = side ? 5 : 4;
-  const bodyW = side ? 7 : 8;
-  P(bodyX, 12, bodyW, p.skirt ? 7 : 8, p.coat);
-  P(bodyX + bodyW - 2, 12, 1, p.skirt ? 7 : 8, p.coatHi);
-  if (p.tails) {
-    if (side) P(dir === 1 ? 10 : 4, 18, 2, 4, p.coat);
-    else {
-      P(4, 19, 2, 3, p.coat);
-      P(10, 19, 2, 3, p.coat);
+  // ---------- Beine ----------
+  const legTop = skirt ? 50 : 45;
+  const legs = side ? [13, 18] : [12, 18];
+  legs.forEach((lx, i) => {
+    const s = i === 0 ? step : -step;
+    const lift = s > 0 ? 2 : 0;
+    const sx = side ? s * 2 : 0;
+    const w = skirt ? 4 : 6;
+    const x = skirt ? lx + 2 : lx;
+    P(x + sx, legTop, w, 55 - legTop - lift, p.legs);
+    if (!skirt) P(x + sx + (side ? 1 : i === 0 ? 4 : 1), legTop + 1, 1, 9 - lift, shade(p.legs, 0.15));
+    if (p.top === 'uniform' && !side) P(x + sx + (i === 0 ? 0 : 5), legTop, 1, 10 - lift, '#2f5a3a');
+    const shoeX = side ? x + sx + (dir === 1 ? -2 : 0) : x - (skirt ? 0 : 1) + (i === 0 ? 0 : 1);
+    const shoeW = side ? w + 2 : skirt ? 4 : 7;
+    P(shoeX, 55 - lift, shoeW, 2, p.shoes);
+    P(shoeX + 1, 55 - lift, 2, 1, shade(p.shoes, 0.4));
+  });
+
+  // ---------- Rock (Festdame) ----------
+  if (skirt) {
+    for (let y = 40; y < 51; y++) {
+      const spread = Math.floor((y - 40) / 3);
+      const x0 = (side ? 12 : 11) - spread;
+      const x1 = (side ? 23 : 24) + spread;
+      P(x0, y, x1 - x0 + 1, 1, p.coat);
+      P(x1 - 2, y, 2, 1, coatHi);
+    }
+    P(8, 50, 20, 1, coatLo);
+    if (!side) for (let k = 0; k < 4; k++) P(13 + k * 3, 43 + (k % 2) * 3, 1, 6, coatLo);
+  }
+
+  // ---------- Oberkörper ----------
+  const bx = side ? 11 : 9;
+  const bw = side ? 14 : 18;
+  const bodyBottom = p.top === 'uniform' ? 48 : skirt ? 42 : p.top === 'frack' ? 45 : 46;
+  P(bx + 2, 31, bw - 4, 1, p.coat);
+  P(bx, 32, bw, bodyBottom - 32, p.coat);
+  P(bx + bw - 3, 32, 2, bodyBottom - 32, coatHi);
+  P(bx, bodyBottom - 1, bw, 1, coatLo);
+  if (skirt) {
+    // tailliert
+    ctx.clearRect(bx, 37, 2, 5);
+    ctx.clearRect(bx + bw - 2, 37, 2, 5);
+  }
+  if (p.stripe) for (let k = 1; k < bw; k += 3) P(bx + k, 32, 1, bodyBottom - 32, p.stripe);
+
+  if (!side && !back) {
+    if (p.top === 'frack') {
+      // Hemdbrust, Revers, Fliege, Knöpfe
+      for (let y = 31; y < 41; y++) {
+        const half = Math.max(1, 4 - Math.floor((y - 31) / 2.5));
+        P(18 - half, y, half * 2, 1, p.shirt);
+      }
+      for (let y = 32; y < 41; y++) {
+        const half = Math.max(1, 4 - Math.floor((y - 31) / 2.5));
+        P(18 - half - 2, y, 2, 1, '#3a3a48');
+        P(18 + half, y, 2, 1, '#3a3a48');
+      }
+      P(14, 32, 3, 3, '#050505');
+      P(19, 32, 3, 3, '#050505');
+      P(17, 33, 2, 1, '#050505');
+      P(17, 36, 2, 1, '#bbb');
+      P(17, 38, 1, 1, '#bbb');
+      P(12, 41, 1, 1, '#555');
+      P(23, 41, 1, 1, '#555');
+      if (p.flower) drawFlower(P, 22, 33, p.flower);
+      // Schöße an den Seiten
+      P(9, 44, 3, 9, p.coat);
+      P(24, 44, 3, 9, p.coat);
+      P(26, 45, 1, 8, coatHi);
+    } else if (p.top === 'kostuem') {
+      P(15, 31, 6, 2, p.shirt);
+      P(16, 33, 4, 3, p.shirt);
+      P(17, 36, 2, 2, p.shirt);
+      P(14, 31, 1, 3, '#ddd');
+      P(21, 31, 1, 3, '#ddd');
+      P(17, 39, 1, 1, '#666');
+      P(17, 41, 1, 1, '#666');
+      if (p.flower) drawFlower(P, 20, 34, p.flower);
+    } else if (p.top === 'uniform') {
+      P(15, 30, 6, 3, p.coat);
+      P(15, 30, 6, 1, GOLD);
+      for (let y = 34; y < 47; y += 3) P(17, y, 2, 2, GOLD);
+      P(9, 42, 18, 2, '#3a2416');
+      P(16, 42, 4, 2, GOLD);
+      // Brustschnur
+      for (let k = 0; k < 6; k++) P(20 + k, 33 + k, 1, 1, GOLD);
+    } else if (p.top === 'hemd' || p.top === 'jacke') {
+      P(16, 31, 4, 3, p.shirt);
+      P(17, 32, 2, 1, '#050505');
+    }
+  }
+  if (side && !back) {
+    const fx = dir === 1 ? bx : bx + bw - 2;
+    if (p.top === 'frack' || p.top === 'kostuem') P(fx, 31, 2, 8, p.shirt);
+    if (p.top === 'frack') P(fx - (dir === 1 ? 1 : -1), 32, 2, 2, '#050505');
+    if (p.top === 'uniform') for (let y = 34; y < 47; y += 3) P(fx, y, 1, 2, GOLD);
+    if (p.top === 'uniform') P(bx, 42, bw, 2, '#3a2416');
+  }
+  if (p.top === 'uniform' && !side) {
+    // Epauletten
+    P(8, 31, 5, 3, GOLD);
+    P(23, 31, 5, 3, GOLD);
+    for (let k = 0; k < 5; k += 2) {
+      P(8 + k, 34, 1, 2, GOLD_D);
+      P(23 + k, 34, 1, 2, GOLD_D);
     }
   }
   if (p.vest) {
-    P(bodyX, 13, bodyW, 4, p.vest);
-    P(bodyX, 15, bodyW, 1, '#c0c0c0');
-  }
-  if (p.apron && !back) P(side ? 6 : 5, 16, side ? 5 : 6, 6, p.apron);
-  if (p.stripe) for (let k = 0; k < bodyW; k += 2) P(bodyX + k, 12, 1, 8, p.stripe);
-  if (!back && !side) {
-    P(7, 12, 2, 5, p.shirt);
-    if (p.tie) P(6, 12, 4, 1, p.tie);
-    if (p.tie) P(7, 13, 2, 1, p.tie);
-    if (p.skirt && p.flower) P(9, 14, 1, 1, p.flower);
-  }
-  if (side && !p.vest) P(dir === 1 ? 5 : 10, 12, 1, 3, p.shirt);
-
-  // Arme
-  if (side) {
-    const ax = 8 + (dir === 1 ? -step : step);
-    P(ax, 13, 2, 5, p.coat);
-    P(ax, 18, 2, 1, p.skin);
-  } else {
-    const swing = step;
-    P(3, 13 + Math.max(0, swing), 1, 6, p.coat);
-    P(12, 13 + Math.max(0, -swing), 1, 6, p.coat);
-    P(3, 19 + Math.max(0, swing), 1, 1, p.skin);
-    P(12, 19 + Math.max(0, -swing), 1, 1, p.skin);
-  }
-
-  // Kopf
-  P(5, 6, 6, 6, p.skin);
-  P(6, 11, 4, 1, shade(p.skin, -0.12));
-  if (back) {
-    P(5, 6, 6, p.hairStyle === 'short' ? 4 : 6, p.hair);
-    if (p.hairStyle === 'long') P(5, 12, 6, 4, p.hair);
-    if (p.hairStyle === 'bun') P(7, 10, 2, 2, p.hair);
-  } else if (side) {
-    const f = dir === 1;
-    P(f ? 8 : 5, 6, 3, 4, p.hair);
-    P(5, 6, 6, 1, p.hair);
-    if (p.hairStyle === 'long') P(f ? 9 : 5, 6, 2, 9, p.hair);
-    P(f ? 6 : 9, 8, 1, 1, '#1a1a1a');
-    P(f ? 4 : 11, 9, 1, 1, p.skin);
-    P(f ? 6 : 9, 9, 1, 1, '#e88a7a');
-  } else {
-    P(5, 6, 6, 1, p.hair);
-    P(5, 7, 1, 2, p.hair);
-    P(10, 7, 1, 2, p.hair);
-    if (p.hairStyle === 'long') {
-      P(4, 7, 2, 8, p.hair);
-      P(10, 7, 2, 8, p.hair);
+    P(bx, 33, bw, 9, p.vest);
+    P(bx, 37, bw, 2, '#d0d4d8');
+    if (back) {
+      P(bx + 3, 34, bw - 6, 2, '#1f2d4d');
     }
-    P(6, 8, 1, 1, '#1a1a1a');
-    P(9, 8, 1, 1, '#1a1a1a');
-    P(6, 9, 1, 1, '#ee8f80');
-    P(9, 9, 1, 1, '#ee8f80');
-    P(7, 10, 2, 1, shade(p.skin, -0.3));
+  }
+  if (p.apron && !back) {
+    P(side ? 12 : 12, 38, side ? 11 : 12, 14, p.apron);
+    P(side ? 12 : 12, 38, side ? 11 : 12, 1, shade(p.apron, 0.3));
   }
 
-  // Hut
+  // ---------- Arme ----------
+  const hand = p.gloves ? '#f4f4f4' : p.skin;
+  if (side) {
+    const ax = 16 + (dir === 1 ? -step * 2 : step * 2);
+    P(ax, 33, 4, 12, p.coat);
+    P(ax + 2, 33, 1, 12, coatHi);
+    P(ax, 45, 4, 3, hand);
+  } else {
+    const l = Math.max(0, step) * 2;
+    const r = Math.max(0, -step) * 2;
+    P(6, 33 + l, 3, 12, p.coat);
+    P(27, 33 + r, 3, 12, p.coat);
+    P(28, 33 + r, 1, 12, coatHi);
+    P(6, 45 + l, 3, 3, hand);
+    P(27, 45 + r, 3, 3, hand);
+    if (p.top === 'uniform') {
+      P(6, 43 + l, 3, 1, GOLD);
+      P(27, 43 + r, 3, 1, GOLD);
+    }
+  }
+  if (p.sabre && !back && !side) {
+    P(5, 41, 2, 15, '#c9ced4');
+    P(4, 39, 4, 3, GOLD);
+  }
+
+  // ---------- Kopf ----------
+  const head = (x0: number) => {
+    P(x0 + 1, 16, 10, 1, p.skin);
+    P(x0, 17, 12, 11, p.skin);
+    P(x0 + 1, 28, 10, 1, p.skin);
+    P(x0 + 2, 29, 8, 1, skinLo);
+  };
+  P(15, 29, 6, 3, skinLo); // Hals
+  if (side) {
+    const f = dir === 1;
+    head(12);
+    // Nase und Ohr
+    P(f ? 11 : 24, 22, 1, 3, p.skin);
+    P(f ? 20 : 15, 21, 2, 4, skinLo);
+    // Haare
+    P(12, 16, 12, 3, p.hair);
+    P(f ? 18 : 12, 16, 6, 9, p.hair);
+    P(f ? 19 : 13, 17, 2, 2, hairHi);
+    if (p.hairStyle === 'long') P(f ? 19 : 12, 20, 5, 17, p.hair);
+    // Gesicht
+    P(f ? 14 : 20, 21, 3, 1, shade(p.hair, -0.2));
+    P(f ? 14 : 21, 22, 2, 2, '#ffffff');
+    P(f ? 14 : 22, 22, 1, 2, '#1a1a1a');
+    P(f ? 13 : 21, 26, 3, 1, p.hairStyle === 'long' ? '#c0392b' : shade(p.skin, -0.35));
+    P(f ? 15 : 19, 24, 2, 2, '#f0a090');
+  } else if (back) {
+    head(12);
+    P(12, 16, 12, p.hairStyle === 'long' ? 14 : 11, p.hair);
+    P(14, 17, 3, 2, hairHi);
+    if (p.hairStyle === 'long') {
+      P(11, 20, 14, 18, p.hair);
+      P(13, 22, 2, 12, hairHi);
+    }
+    P(11, 21, 1, 3, p.skin);
+    P(24, 21, 1, 3, p.skin);
+  } else {
+    head(12);
+    P(11, 21, 1, 3, skinLo);
+    P(24, 21, 1, 3, skinLo);
+    // Haare
+    P(12, 16, 12, 2, p.hair);
+    P(12, 18, 2, 4, p.hair);
+    P(22, 18, 2, 4, p.hair);
+    P(15, 16, 4, 1, hairHi);
+    if (p.hairStyle === 'long') {
+      P(10, 18, 3, 19, p.hair);
+      P(23, 18, 3, 19, p.hair);
+      P(11, 20, 1, 14, hairHi);
+      P(14, 18, 4, 1, p.hair);
+      P(11, 24, 1, 1, GOLD);
+      P(24, 24, 1, 1, GOLD);
+    }
+    // Augenbrauen, Augen, Nase, Wangen, Mund
+    const brow = shade(p.hair, -0.25);
+    P(14, 20, 3, 1, brow);
+    P(19, 20, 3, 1, brow);
+    P(14, 22, 2, 2, '#ffffff');
+    P(20, 22, 2, 2, '#ffffff');
+    P(15, 22, 1, 2, '#1a1a1a');
+    P(20, 22, 1, 2, '#1a1a1a');
+    if (p.hairStyle === 'long') {
+      P(13, 21, 4, 1, '#1a1a1a');
+      P(19, 21, 4, 1, '#1a1a1a');
+    }
+    P(17, 24, 2, 2, skinLo);
+    P(13, 25, 2, 1, '#f0a090');
+    P(21, 25, 2, 1, '#f0a090');
+    P(16, 27, 4, 1, p.hairStyle === 'long' ? '#c0392b' : shade(p.skin, -0.4));
+    P(15, 26, 1, 1, shade(p.skin, -0.25));
+    P(20, 26, 1, 1, shade(p.skin, -0.25));
+  }
+
+  // ---------- Hut ----------
   const hc = p.hatColor;
-  const hi = shade(hc, 0.25);
+  const hi = shade(hc, 0.22);
+  const lo = shade(hc, -0.4);
   if (p.hat === 'zylinder') {
-    P(5, 0, 6, 5, hc);
-    P(side ? (dir === 1 ? 6 : 9) : 9, 0, 1, 5, hi);
-    P(5, 4, 6, 1, '#5a1020');
-    P(3, 5, 10, 1, hc);
+    P(10, 1, 16, 1, hc);
+    P(11, 2, 14, 10, hc);
+    P(side ? 13 : 21, 2, 2, 10, hi);
+    P(side ? 13 : 12, 3, 1, 6, shade(hc, 0.4));
+    P(11, 10, 14, 3, '#5a1020');
+    P(11, 10, 14, 1, '#7a2030');
+    P(7, 13, 22, 1, hc);
+    P(6, 14, 24, 2, lo);
+    P(7, 14, 22, 1, hi);
     if (p.flower) {
-      const fx = side ? (dir === 1 ? 8 : 5) : back ? 7 : 5;
-      P(fx, 3, 2, 2, p.flower);
-      P(fx + 2, 4, 1, 1, '#3f8f4a');
-      P(fx + 1, 2, 1, 1, shade(p.flower, 0.4));
+      const fx = side ? (dir === 1 ? 16 : 13) : back ? 15 : 10;
+      drawFlower(P, fx, 8, p.flower);
+      drawFlower(P, fx + 3, 9, '#ffffff');
+      drawFlower(P, fx + 1, 10, p.flower);
+      P(fx + 6, 10, 2, 2, '#3f8f4a');
+      P(fx - 1, 11, 2, 1, '#3f8f4a');
     }
   } else if (p.hat === 'zylinderKlein') {
-    P(6, 1, 5, 4, hc);
-    P(9, 1, 1, 4, hi);
-    P(4, 5, 8, 1, hc);
+    P(15, 5, 10, 1, hc);
+    P(16, 6, 8, 7, hc);
+    P(22, 6, 1, 7, hi);
+    P(16, 11, 8, 2, '#5a1020');
+    P(11, 13, 17, 2, hc);
+    P(12, 13, 15, 1, hi);
     if (p.flower) {
-      P(side && dir === 2 ? 5 : 9, 3, 3, 2, p.flower);
-      P(side && dir === 2 ? 4 : 8, 4, 1, 1, '#3f8f4a');
-      P(10, 2, 1, 1, shade(p.flower, 0.4));
+      const fx = side && dir === 2 ? 12 : 21;
+      drawFlower(P, fx, 9, p.flower);
+      drawFlower(P, fx + 2, 11, p.flower);
+      drawFlower(P, fx - 2, 11, '#ffffff');
+      P(fx + 4, 12, 2, 1, '#3f8f4a');
+      // Schleier-Band
+      P(side && dir === 2 ? 26 : 10, 14, 2, 3, '#5a1020');
     }
+  } else if (p.hat === 'schirm') {
+    P(10, 7, 16, 2, hc);
+    P(9, 9, 18, 4, hc);
+    P(10, 7, 16, 1, hi);
+    P(9, 12, 18, 2, GOLD);
+    if (!back) P(side ? (dir === 1 ? 7 : 19) : 11, 14, side ? 10 : 14, 2, '#111');
+    if (!back && !side) {
+      P(16, 9, 4, 3, GOLD);
+      P(17, 10, 2, 1, '#c8102e');
+    }
+    if (p.flower) drawFlower(P, side ? (dir === 1 ? 20 : 13) : 22, 8, p.flower);
   } else if (p.hat === 'kappe') {
-    P(5, 4, 6, 2, hc);
-    if (!back) P(side ? (dir === 1 ? 3 : 9) : 5, 6, side ? 4 : 6, 1, shade(hc, -0.3));
-    P(7, 4, 2, 1, '#e9c46a');
+    P(12, 11, 12, 5, hc);
+    P(12, 11, 12, 1, hi);
+    P(16, 12, 4, 2, GOLD);
+    if (!back) P(side ? (dir === 1 ? 8 : 20) : 12, 16, side ? 8 : 12, 2, lo);
   } else if (p.hat === 'koch') {
-    P(5, 1, 6, 5, '#ffffff');
-    P(4, 1, 8, 2, '#ffffff');
-    P(5, 5, 6, 1, '#d9d9d9');
+    P(11, 2, 14, 6, '#ffffff');
+    P(12, 1, 12, 1, '#ffffff');
+    P(13, 8, 10, 6, '#ffffff');
+    P(12, 13, 12, 3, '#e6e6e6');
+    P(15, 3, 2, 4, '#f0f0f0');
   }
 
-  // Bier in der Hand
+  // ---------- Bier in der Hand ----------
   if (holding) {
-    const hx = side ? (dir === 1 ? 4 : 11) : 12;
-    P(hx, 8, 3, 4, '#f2c14e');
-    P(hx, 7, 3, 1, '#fffaf0');
-    P(hx + (dir === 1 ? -1 : 3), 9, 1, 2, '#f2c14e');
+    const hx = side ? (dir === 1 ? 7 : 23) : 2;
+    P(hx, 23, 6, 9, '#f2b632');
+    P(hx + 1, 24, 2, 7, '#ffd76a');
+    P(hx, 21, 6, 3, '#fffaf0');
+    P(hx + (side && dir === 2 ? 6 : -2), 25, 2, 4, '#e0e0e0');
   }
 
   outline(ctx);
-  if (dir === 2) {
-    // rechts = gespiegelt gezeichnet? Nein: Seiten sind oben schon getrennt gezeichnet.
-  }
   return c;
 }
 
@@ -975,29 +1164,40 @@ function cached(key: string, make: () => HTMLCanvasElement) {
   return c;
 }
 
+/** Rechts = links gespiegelt. */
+function person(p: Person, dir: number, frame: number, holding: boolean) {
+  if (dir !== 2) return drawPerson(p, dir, frame, holding);
+  const src = drawPerson(p, 1, frame, holding);
+  const [c, ctx] = canvas(SPR_W, SPR_H);
+  ctx.translate(SPR_W, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(src, 0, 0);
+  return c;
+}
+
 export function lookPerson(l: Look): Person {
   const flower = FLOWERS[l.flower % FLOWERS.length];
-  const base = { skin: SKINS[l.skin % SKINS.length], hair: HAIRS[l.hair % HAIRS.length], hatColor: '#121216', coat: '#17171d', coatHi: '#30303c', shirt: '#f4f4f4', shoes: '#050505', flower };
-  return l.g === 'w'
-    ? { ...base, hairStyle: 'long', hat: 'zylinderKlein', tails: false, skirt: true, tie: null, legs: '#26262c', rifle: false }
-    : { ...base, hairStyle: 'short', hat: 'zylinder', tails: true, skirt: false, tie: '#050505', legs: '#121216', rifle: true };
+  const base = { skin: SKINS[l.skin % SKINS.length], hair: HAIRS[l.hair % HAIRS.length], shirt: '#f4f4f4', shoes: '#0a0a0a', flower };
+  if (l.g === 'w') return { ...base, hairStyle: 'long', hat: 'zylinderKlein', hatColor: '#141418', top: 'kostuem', coat: '#18181e', legs: '#2a2a32' };
+  if (l.g === 'o') return { ...base, hairStyle: 'short', hat: 'schirm', hatColor: '#2f5a3a', top: 'uniform', coat: '#2f5a3a', legs: '#15151a', sabre: true, gloves: true };
+  return { ...base, hairStyle: 'short', hat: 'zylinder', hatColor: '#141418', top: 'frack', coat: '#18181e', legs: '#141418', rifle: true };
 }
 
 export function avatarSprite(l: Look, dir: number, frame: number, holding: boolean) {
-  return cached(`a${l.g}${l.flower}${l.hair}${l.skin}-${dir}-${frame}-${holding ? 1 : 0}`, () => drawPerson(lookPerson(l), dir, frame, holding));
+  return cached(`a${l.g}${l.flower}${l.hair}${l.skin}-${dir}-${frame}-${holding ? 1 : 0}`, () => person(lookPerson(l), dir, frame, holding));
 }
 
 export type NpcKind = 'ordnung' | 'wirt' | 'koch' | 'band';
 
 const NPCS: Record<NpcKind, Person> = {
-  ordnung: { skin: SKINS[0], hair: HAIRS[1], hairStyle: 'short', hat: 'kappe', hatColor: '#1f2d4d', coat: '#1f2d4d', coatHi: '#33476e', tails: false, skirt: false, shirt: '#9fb3d1', tie: null, legs: '#1a2540', shoes: '#050505', rifle: false, vest: '#d7f03a' },
-  wirt: { skin: SKINS[1], hair: HAIRS[0], hairStyle: 'short', hat: 'none', hatColor: '#000', coat: '#f4f4f4', coatHi: '#ffffff', tails: false, skirt: false, shirt: '#f4f4f4', tie: '#050505', legs: '#121216', shoes: '#050505', rifle: false, apron: '#1a1a1a', vest: undefined },
-  koch: { skin: SKINS[2], hair: HAIRS[0], hairStyle: 'short', hat: 'koch', hatColor: '#fff', coat: '#f4f4f4', coatHi: '#ffffff', tails: false, skirt: false, shirt: '#f4f4f4', tie: null, legs: '#3a3a3a', shoes: '#050505', rifle: false, apron: '#2563a8' },
-  band: { skin: SKINS[0], hair: HAIRS[2], hairStyle: 'short', hat: 'kappe', hatColor: '#1a1a1a', coat: '#c8102e', coatHi: '#e6394f', tails: false, skirt: false, shirt: '#ffd23f', tie: null, legs: '#ffd23f', shoes: '#050505', rifle: false, stripe: '#ffd23f' },
+  ordnung: { skin: SKINS[0], hair: HAIRS[1], hairStyle: 'short', hat: 'kappe', hatColor: '#1f2d4d', top: 'jacke', coat: '#1f2d4d', shirt: '#9fb3d1', legs: '#1a2540', shoes: '#0a0a0a', vest: '#d7f03a' },
+  wirt: { skin: SKINS[1], hair: HAIRS[0], hairStyle: 'short', hat: 'none', hatColor: '#000', top: 'hemd', coat: '#f4f4f4', shirt: '#f4f4f4', legs: '#141418', shoes: '#0a0a0a', apron: '#1a1a1a' },
+  koch: { skin: SKINS[2], hair: HAIRS[0], hairStyle: 'short', hat: 'koch', hatColor: '#fff', top: 'hemd', coat: '#f4f4f4', shirt: '#f4f4f4', legs: '#3a3a3a', shoes: '#0a0a0a', apron: '#2563a8' },
+  band: { skin: SKINS[0], hair: HAIRS[2], hairStyle: 'short', hat: 'kappe', hatColor: '#1a1a1a', top: 'landsknecht', coat: '#c8102e', shirt: '#ffd23f', legs: '#ffd23f', shoes: '#0a0a0a', stripe: '#ffd23f' },
 };
 
 export function npcSprite(kind: NpcKind, dir: number, frame: number) {
-  return cached(`n${kind}-${dir}-${frame}`, () => drawPerson(NPCS[kind], dir, frame, false));
+  return cached(`n${kind}-${dir}-${frame}`, () => person(NPCS[kind], dir, frame, false));
 }
 
 /* ================================================================== */
@@ -1061,6 +1261,20 @@ function drawItem(kind: ItemKind): HTMLCanvasElement {
       P(11, 5, 1, 1, '#ffffff');
       P(6, 4, 1, 1, '#ffffff');
       break;
+    case 'wasser':
+    case 'cola':
+    case 'fanta': {
+      const col = kind === 'wasser' ? '#cfe9f7' : kind === 'cola' ? '#3a1a10' : '#ff8a1c';
+      P(4, 3, 8, 11, '#eef7fb');
+      P(5, 5, 6, 8, col);
+      P(5, 5, 6, 1, kind === 'cola' ? '#c9a27a' : shade(col, 0.4));
+      P(6, 7, 1, 1, '#ffffff');
+      P(9, 9, 1, 1, '#ffffff');
+      P(7, 11, 1, 1, '#ffffff');
+      P(9, 1, 1, 6, kind === 'wasser' ? '#7fd0ff' : '#e63946');
+      P(4, 13, 8, 1, '#b0c4d4');
+      break;
+    }
     case 'runde':
       P(1, 11, 14, 3, '#c0c0c0');
       for (const x of [2, 6, 10]) {
