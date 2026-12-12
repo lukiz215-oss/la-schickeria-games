@@ -7,7 +7,10 @@
 
 export type MapId = 'stadt' | 'brasserie' | 'zorbas' | 'ratskeller' | 'zelt';
 
-export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'runde';
+export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'runde' | 'wasser' | 'cola' | 'fanta';
+
+/** Nieten sehen aus wie ein Getränk, kosten Zeit und zählen nicht. */
+export const NIETEN: ItemKind[] = ['wasser', 'cola', 'fanta'];
 
 export interface Slot {
   id: string;
@@ -307,7 +310,9 @@ function buildSlots(): Slot[] {
     const c = st.tiles[y][x];
     if (!walkableChar(c) || c === 'D' || nearDoor(x, y)) continue;
     if (s.some((o) => Math.abs(o.x - 0.5 - x) + Math.abs(o.y - 0.5 - y) < 5)) continue;
-    s.push(slot('stadt', n++, x, y, 'bier', 30000));
+    // Jedes vierte Getränk auf der Straße ist eine Niete
+    s.push(slot('stadt', n, x, y, n % 4 === 3 ? NIETEN[Math.floor(n / 4) % 3] : 'bier', 30000));
+    n++;
   }
   // Fischbrötchen an der Bude (Tresen zur Huntestraße)
   s.push(slot('stadt', 0, 39, 11, 'fisch', 8000));
@@ -316,15 +321,18 @@ function buildSlots(): Slot[] {
   [2, 4, 6, 9, 11].forEach((x, i) => s.push(slot('brasserie', i, x, 3, 'bier', 15000)));
   s.push(slot('brasserie', 0, 8, 3, 'kurzer', 45000));
   s.push(slot('brasserie', 0, 1, 3, 'charly', 150000));
+  s.push(slot('brasserie', 0, 10, 3, 'wasser', 20000));
 
   // Zorbas: Penne-Gyros am Tresen, dazu ein Bier
   s.push(slot('zorbas', 0, 2, 3, 'gyros', 15000));
   s.push(slot('zorbas', 1, 4, 3, 'gyros', 15000));
   s.push(slot('zorbas', 0, 3, 3, 'bier', 20000));
+  s.push(slot('zorbas', 0, 5, 3, 'fanta', 20000));
 
   // Ratskeller
   [2, 5].forEach((x, i) => s.push(slot('ratskeller', i, x, 3, 'bier', 15000)));
   s.push(slot('ratskeller', 0, 7, 3, 'kurzer', 45000));
+  s.push(slot('ratskeller', 0, 3, 3, 'cola', 20000));
   s.push(slot('ratskeller', 0, 4, 6, 'mett', 60000));
   s.push(slot('ratskeller', 0, 12, 6, 'runde', 120000));
 
@@ -333,6 +341,9 @@ function buildSlots(): Slot[] {
   s.push(slot('zelt', 0, 25, 12, 'kurzer', 40000));
   s.push(slot('zelt', 0, 6, 6, 'mett', 60000));
   s.push(slot('zelt', 0, 25, 8, 'runde', 90000));
+  s.push(slot('zelt', 0, 25, 4, 'cola', 15000));
+  s.push(slot('zelt', 0, 25, 6, 'wasser', 15000));
+  s.push(slot('zelt', 0, 25, 10, 'fanta', 15000));
   s.push(slot('zelt', 1, 17, 10, 'bier', 20000));
   s.push(slot('zelt', 2, 5, 10, 'bier', 20000));
   return s;

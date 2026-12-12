@@ -1,7 +1,7 @@
 /** Zeichnet die Welt auf das Canvas: Karte, Gegenstände, Figuren, Namen. */
-import { avatarSprite, itemSprite, npcSprite, type NpcKind, paintMap, SPR_H, SPR_W } from './art';
+import { avatarSprite, itemSprite, npcSprite, type NpcKind, paintMap, SPR_DENSITY, SPR_FOOT, SPR_H, SPR_W } from './art';
 import { type Actor, type Game, RULES } from './engine';
-import { BUILDINGS, MAPS, type MapId, SLOTS } from './map';
+import { BUILDINGS, MAPS, type MapId, NIETEN, SLOTS } from './map';
 
 const statics = new Map<MapId, HTMLCanvasElement>();
 function staticOf(id: MapId) {
@@ -97,7 +97,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
     if (s.map !== me.map || !g.isAvailable(s)) continue;
     const bob = Math.sin(t / 300 + s.x * 3) * 1.5;
     const spr = itemSprite(s.kind);
-    const special = s.kind !== 'bier';
+    const special = s.kind !== 'bier' && !NIETEN.includes(s.kind);
     const x = sx(s.x) - 8 * ps;
     const y = sy(s.y) - 12 * ps + bob * ps;
     if (special) {
@@ -121,7 +121,8 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
     ctx.beginPath();
     ctx.ellipse(sx(x), sy(y) + 1 * ps, 6 * ps, 2.5 * ps, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.drawImage(spr, sx(x) - (SPR_W / 2) * ps, sy(y) - (SPR_H - 2) * ps, SPR_W * ps, SPR_H * ps);
+    const q = ps / SPR_DENSITY;
+    ctx.drawImage(spr, sx(x) - (SPR_W / 2) * q, sy(y) - SPR_FOOT * q, SPR_W * q, SPR_H * q);
   };
   const actors: Actor[] = [me, ...g.bots, ...g.remoteActors()].filter((a) => a.map === me.map);
   for (const a of actors) {
@@ -165,7 +166,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
 
   for (const a of actors) {
     const X = sx(a.x);
-    const Y = sy(a.y) - (SPR_H + 3) * ps;
+    const Y = sy(a.y) - (SPR_FOOT / SPR_DENSITY + 4) * ps;
     const isMe = a === me;
     tag(`${a.name} · ${a.beers}`, X, Y, isMe ? 'rgba(233,196,106,0.95)' : 'rgba(0,0,0,0.6)', isMe ? '#000' : '#fff');
     if (!a.remote && a.drinking > 0) {
