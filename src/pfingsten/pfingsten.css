@@ -107,3 +107,20 @@
 .pf-vbtn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.65); font-size: 20px; cursor: pointer; }
 .pf-vbtn.off { background: rgba(255, 69, 58, 0.75); }
 .pf-voice-err { background: rgba(0, 0, 0, 0.7); border-radius: 10px; padding: 6px 10px; font-size: 13px; color: var(--minus); }
+
+/* Gebäude-Entwurf aus Fotos */
+.ed-designer { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+.ed-hint { color: var(--text-2); font-size: 12px; margin: 0; }
+.ed-photo { position: relative; border-radius: 10px; overflow: hidden; background: #000; }
+.ed-photo img { display: block; width: 100%; height: auto; opacity: 0.55; }
+.ed-crop { position: absolute; border: 2px solid var(--gold); box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35); pointer-events: none; }
+.ed-swatches { display: flex; gap: 4px; }
+.ed-swatches i { flex: 1; height: 14px; border-radius: 4px; }
+.ed-drafts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ed-drafts button { background: var(--card-2); border: 2px solid transparent; border-radius: 12px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; font-size: 12px; color: var(--text); }
+.ed-drafts button.on { border-color: var(--gold); color: var(--gold); }
+.ed-drafts img { width: 100%; height: auto; image-rendering: pixelated; border-radius: 6px; }
+.ed-colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ed-side label.ed-color { flex-direction: row; align-items: center; gap: 6px; }
+.ed-side label.ed-check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
+.ed-side input[type='color'] { width: 28px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; flex: none; }

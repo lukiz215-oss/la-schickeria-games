@@ -47,6 +47,28 @@ export interface Building {
   door?: { x: number; y: number };
   /** Innenraum hinter der Tür */
   interior?: Exclude<MapId, 'stadt'>;
+  /** Eigenes Aussehen, im Editor aus Fotos entworfen; ersetzt dann die Stilvorlage */
+  look?: BuildingLook;
+}
+
+export interface BuildingLook {
+  /** foto = Pixel-Fassade aus dem Foto, stil = gezeichnet aus den Farben */
+  mode: 'foto' | 'stil';
+  roof: string;
+  roofKind: 'ziegel' | 'flach' | 'schiefer';
+  wall: string;
+  trim: string;
+  win: string;
+  door: string;
+  /** Fensterachsen */
+  cols: number;
+  /** Markisenfarbe */
+  awning?: string;
+  sign?: boolean;
+  /** Fassadenhöhe in Pixeln (Stadt: 16 px je Kachel) */
+  fh: number;
+  /** Pixel-Fassade: Farbtabelle + ein Zeichen (0-9a-z) je Pixel */
+  px?: { w: number; h: number; pal: string[]; d: string };
 }
 
 export interface GameMap {
