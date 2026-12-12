@@ -21,7 +21,8 @@ import {
 } from 'firebase/database';
 import { db, ensureUid, serverNow } from '../lib/firebase';
 import type { Look } from './art';
-import type { MapId } from './map';
+import { normalizeMap } from './custom-map';
+import type { MapId, StadtData } from './map';
 
 export interface RemotePlayer {
   n: string;
@@ -108,6 +109,7 @@ export class LocalNet implements Net {
 
 const root = (code: string, sub = '') => `pfingsten/${code}${sub ? '/' + sub : ''}`;
 const MAX_AGE = 12 * 3600 * 1000;
+export const MAX_PLAYERS = 5;
 
 export class FireNet implements Net {
   online = true;
@@ -120,6 +122,8 @@ export class FireNet implements Net {
   private pending: RemotePlayer | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private joinedAt = serverNow();
+  /** Karte dieser Welt (falls der Gastgeber eine eigene aus dem Editor nutzt) */
+  map: StadtData | null = null;
 
   private constructor(
     public uid: string,
@@ -150,7 +154,7 @@ export class FireNet implements Net {
   }
 
   /** Neue Welt mit freiem 4-stelligen Code. */
-  static async create(): Promise<FireNet> {
+  static async create(map: StadtData | null): Promise<FireNet> {
     const uid = await ensureUid();
     for (let i = 0; i < 20; i++) {
       const code = String(Math.floor(1000 + Math.random() * 9000));
@@ -162,7 +166,11 @@ export class FireNet implements Net {
       if (!res.committed) continue;
       await remove(ref(db, root(code, 'items'))).catch(() => undefined);
       await remove(ref(db, root(code, 'events'))).catch(() => undefined);
-      return new FireNet(uid, code, meta);
+      if (map) await set(ref(db, root(code, 'map')), map);
+      else await remove(ref(db, root(code, 'map'))).catch(() => undefined);
+      const net = new FireNet(uid, code, meta);
+      net.map = map;
+      return net;
     }
     throw new Error('Kein freier Code gefunden.');
   }
@@ -171,7 +179,13 @@ export class FireNet implements Net {
     const uid = await ensureUid();
     const snap = await get(ref(db, root(code, 'meta')));
     if (!snap.exists()) throw new Error('Diese Welt gibt es nicht.');
-    return new FireNet(uid, code, snap.val());
+    const players = (await get(ref(db, root(code, 'players')))).val() as Record<string, unknown> | null;
+    const ids = Object.keys(players ?? {}).filter((id) => id !== uid);
+    if (ids.length >= MAX_PLAYERS) throw new Error(`Diese Welt ist voll (höchstens ${MAX_PLAYERS} Leute).`);
+    const map = (await get(ref(db, root(code, 'map')))).val() as StadtData | null;
+    const net = new FireNet(uid, code, snap.val());
+    net.map = map ? normalizeMap(map) : null;
+    return net;
   }
 
   now() {

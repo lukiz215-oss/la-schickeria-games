@@ -5,6 +5,8 @@
  * Koordinaten: Kacheln, x nach rechts, y nach unten. Eine Kachel ≈ 11 m in der Skizze.
  */
 
+import defaultStadt from './stadt.json';
+
 export type MapId = 'stadt' | 'brasserie' | 'zorbas' | 'ratskeller' | 'zelt';
 
 export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'runde' | 'wasser' | 'cola' | 'fanta';
@@ -37,12 +39,14 @@ export interface Door {
 export interface Building {
   id: string;
   name: string;
-  style: 'brasserie' | 'zorbas' | 'rathaus' | 'zelt' | 'kino' | 'fischbude';
+  style: 'brasserie' | 'zorbas' | 'rathaus' | 'zelt' | 'kino' | 'fischbude' | 'lokal';
   x: number;
   y: number;
   w: number;
   h: number;
   door?: { x: number; y: number };
+  /** Innenraum hinter der Tür */
+  interior?: Exclude<MapId, 'stadt'>;
 }
 
 export interface GameMap {
@@ -79,91 +83,86 @@ export function hash(x: number, y: number, s = 0) {
   return (h >>> 0) / 4294967296;
 }
 
-function rng(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+/* ------------------------------------------------------------------ */
+/* Stadtkarte: kommt als Daten (stadt.json oder aus dem Karteneditor)   */
+/* ------------------------------------------------------------------ */
+
+export interface StadtItem {
+  x: number;
+  y: number;
+  kind: ItemKind;
 }
 
-/* ------------------------------------------------------------------ */
-/* Stadtkarte                                                           */
-/* ------------------------------------------------------------------ */
+export interface StadtData {
+  v: 1;
+  w: number;
+  h: number;
+  spawn: { x: number; y: number };
+  /** Bodenkacheln je Zeile; Gebäude werden darüber gestempelt */
+  rows: string[];
+  buildings: Building[];
+  items: StadtItem[];
+  /** Runde der Ordnungsamt-Streife (Kachelkoordinaten, geschlossene Schleife) */
+  patrol: [number, number][];
+}
 
-export const STADT_W = 84;
-export const STADT_H = 63;
+export const DEFAULT_STADT = defaultStadt as unknown as StadtData;
 
-export const BUILDINGS: Building[] = [
-  // Grün 1 in der Skizze (oben links): Brasserie von Wirt Thuns. Lage ist geraten, bis die genaue Skizze kommt.
-  { id: 'brasserie', name: 'Brasserie · Wirt Thuns', style: 'brasserie', x: 3, y: 4, w: 8, h: 7, door: { x: 7, y: 10 } },
-  // Grün 2: Zorbas an der Ecke Huntestraße / Am Markt
-  { id: 'zorbas', name: 'Zorbas', style: 'zorbas', x: 18, y: 17, w: 10, h: 5, door: { x: 22, y: 21 } },
-  // Grün 3 (unten am Markt): historisches Rathaus mit Treppengiebel, darin der Ratskeller
-  { id: 'rathaus', name: 'Rathaus · Ratskeller', style: 'rathaus', x: 18, y: 49, w: 10, h: 7, door: { x: 22, y: 49 } },
-  // Blau: Festzelt auf dem Gildeplatz
-  { id: 'zelt', name: 'Festzelt', style: 'zelt', x: 60, y: 45, w: 19, h: 12, door: { x: 69, y: 56 } },
-  { id: 'kino', name: 'Lili-Kino', style: 'kino', x: 46, y: 6, w: 8, h: 6 },
-  { id: 'fischbude', name: 'Fischbude', style: 'fischbude', x: 38, y: 10, w: 3, h: 2 },
+/** Wird bei jedem Kartenwechsel hochgezählt (z. B. damit die Grafik neu gezeichnet wird). */
+export let stadtVersion = 0;
+
+export const BUILDINGS: Building[] = [];
+export const DOORS: Door[] = [];
+
+/** Innenräume, die ein Gebäude haben kann. */
+export const INTERIORS: { id: Exclude<MapId, 'stadt'>; name: string }[] = [
+  { id: 'brasserie', name: 'Brasserie' },
+  { id: 'zorbas', name: 'Zorbas' },
+  { id: 'ratskeller', name: 'Ratskeller' },
+  { id: 'zelt', name: 'Festzelt' },
 ];
 
-export const DOORS: Door[] = [
-  { x: 7, y: 10, to: 'brasserie', out: 1 },
-  { x: 22, y: 21, to: 'zorbas', out: 1 },
-  { x: 22, y: 49, to: 'ratskeller', out: -1 },
-  { x: 69, y: 56, to: 'zelt', out: 1 },
-];
+export const ITEM_RESPAWN: Record<ItemKind, number> = {
+  bier: 30000,
+  wasser: 30000,
+  cola: 30000,
+  fanta: 30000,
+  kurzer: 45000,
+  fisch: 8000,
+  gyros: 15000,
+  charly: 150000,
+  mett: 60000,
+  runde: 90000,
+};
 
-function buildStadt(): string[][] {
-  const t: string[][] = Array.from({ length: STADT_H }, () => Array(STADT_W).fill('H'));
-  const rect = (x0: number, y0: number, x1: number, y1: number, c: string) => {
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (t[y]?.[x] !== undefined) t[y][x] = c;
-  };
-  // Vorplatz vor der Brasserie und die Straße nach Süden (westliche Gasse)
-  rect(3, 11, 20, 16, ',');
-  rect(10, 11, 14, 44, ',');
-  // Huntestraße (Fußgängerzone)
-  rect(15, 12, 68, 15, ',');
-  // Verbindungen um Zorbas herum zum Markt
-  rect(15, 16, 29, 16, ',');
-  rect(15, 16, 17, 22, ',');
-  rect(28, 16, 29, 22, ',');
-  // Marktplatz mit großem Pflasterraster
-  rect(15, 22, 29, 44, 'm');
-  // Am Markt (Straße östlich des Marktes)
-  rect(30, 12, 32, 48, '#');
-  // Verbindung nach Osten zum Gildeplatz
-  rect(30, 40, 81, 43, '#');
-  // Gildeplatz (Parkplatz)
-  rect(55, 40, 81, 61, 'a');
-  // Südlich vom Markt bis zum Rathaus
-  rect(15, 45, 29, 48, ',');
-  rect(15, 45, 17, 58, ',');
-  rect(28, 45, 29, 58, ',');
-  rect(15, 56, 29, 58, ',');
-  // Burgstraße
-  rect(30, 46, 55, 48, '#');
-  // Grünstreifen am Gildeplatz
-  rect(76, 58, 81, 61, 'g');
-
-  // Gebäude mit eigenem Aussehen
-  for (const b of BUILDINGS) rect(b.x, b.y, b.x + b.w - 1, b.y + b.h - 1, b.style === 'fischbude' ? 'F' : 'S');
-  for (const d of DOORS) t[d.y][d.x] = 'D';
-
-  // Marktbrunnen (um 1700), Bäume, Außengastro von Zorbas
-  rect(22, 34, 23, 35, 'U');
-  for (const [x, y] of [[16, 27], [28, 27], [16, 40], [28, 40], [57, 61], [81, 44], [77, 59], [80, 61], [10, 30]]) t[y][x] = 'T';
-  for (const x of [19, 21, 24, 26]) t[23][x] = 'X';
-  // Dixi-Klos am Gildeplatz
-  for (const y of [45, 47, 49]) t[y][56] = 'K';
-  // Parkende Autos unten auf dem Gildeplatz
-  for (let x = 61; x <= 74; x += 2) {
-    t[60][x] = 'C';
-    t[61][x] = 'Y';
-  }
+function stampStadt(d: StadtData): string[][] {
+  const t = Array.from({ length: d.h }, (_, y) => Array.from({ length: d.w }, (_, x) => d.rows[y]?.[x] ?? 'H'));
+  for (const b of d.buildings)
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (t[y]?.[x] !== undefined) t[y][x] = b.style === 'fischbude' ? 'F' : 'S';
+  for (const b of d.buildings) if (b.door && b.interior && t[b.door.y]?.[b.door.x] !== undefined) t[b.door.y][b.door.x] = 'D';
+  // Autos sind zwei Kacheln hoch
+  for (let y = 0; y < d.h - 1; y++) for (let x = 0; x < d.w; x++) if (t[y][x] === 'C') t[y + 1][x] = 'Y';
   return t;
+}
+
+/** Aktive Stadtkarte setzen: Kacheln, Gebäude, Türen, Gegenstände, Streife. */
+export function setStadt(d: StadtData) {
+  const tiles = stampStadt(d);
+  BUILDINGS.splice(0, BUILDINGS.length, ...d.buildings.map((b) => ({ ...b })));
+  DOORS.splice(
+    0,
+    DOORS.length,
+    ...d.buildings.filter((b) => b.door && b.interior).map((b) => ({ x: b.door!.x, y: b.door!.y, to: b.interior!, out: (b.door!.y === b.y ? -1 : 1) as 1 | -1 })),
+  );
+  MAPS.stadt = { id: 'stadt', name: 'Wildeshausen', w: d.w, h: d.h, tiles, spawn: { x: d.spawn.x + 0.5, y: d.spawn.y + 0.5 }, zoom: 1, style: 'stadt', wc: wcSpots(tiles) };
+  SLOTS.splice(0, SLOTS.length, ...buildSlots(d));
+  PATROL.splice(0, PATROL.length, ...d.patrol.map(([x, y]) => [x + 0.5, y + 0.5] as [number, number]));
+  segLens = PATROL.map((p, i) => {
+    const q = PATROL[(i + 1) % PATROL.length];
+    return Math.hypot(q[0] - p[0], q[1] - p[1]);
+  });
+  PATROL_LEN = segLens.reduce((a, b) => a + b, 0) || 1;
+  stadtVersion++;
 }
 
 /* ------------------------------------------------------------------ */
@@ -255,10 +254,8 @@ function wcSpots(t: string[][]) {
   return out;
 }
 
-const stadtTiles = buildStadt();
-
 export const MAPS: Record<MapId, GameMap> = {
-  stadt: { id: 'stadt', name: 'Wildeshausen', w: STADT_W, h: STADT_H, tiles: stadtTiles, spawn: { x: 31.5, y: 30.5 }, zoom: 1, style: 'stadt', wc: wcSpots(stadtTiles) },
+  stadt: { id: 'stadt', name: 'Wildeshausen', w: 1, h: 1, tiles: [['H']], spawn: { x: 0.5, y: 0.5 }, zoom: 1, style: 'stadt', wc: [] },
   brasserie: mk('brasserie', 'Brasserie · Wirt Thuns', BRASSERIE),
   zorbas: mk('zorbas', 'Zorbas', ZORBAS),
   ratskeller: mk('ratskeller', 'Ratskeller', RATSKELLER),
@@ -297,26 +294,9 @@ function slot(map: MapId, i: number, x: number, y: number, kind: ItemKind, respa
   return { id: `${map}-${kind}-${i}`, map, x: x + 0.5, y: y + 0.5, kind, respawn, stand: standFor(MAPS[map], x, y) };
 }
 
-function buildSlots(): Slot[] {
+function buildSlots(d: StadtData): Slot[] {
   const s: Slot[] = [];
-  // Freies Bier auf der Straße: feste, aber zufällig verteilte Plätze
-  const r = rng(1403); // Gründungsjahr der Gilde
-  const st = MAPS.stadt;
-  const nearDoor = (x: number, y: number) => DOORS.some((d) => Math.abs(d.x - x) + Math.abs(d.y - y) < 3);
-  let n = 0;
-  for (let tries = 0; n < 32 && tries < 5000; tries++) {
-    const x = Math.floor(r() * st.w);
-    const y = Math.floor(r() * st.h);
-    const c = st.tiles[y][x];
-    if (!walkableChar(c) || c === 'D' || nearDoor(x, y)) continue;
-    if (s.some((o) => Math.abs(o.x - 0.5 - x) + Math.abs(o.y - 0.5 - y) < 5)) continue;
-    // Jedes vierte Getränk auf der Straße ist eine Niete
-    s.push(slot('stadt', n, x, y, n % 4 === 3 ? NIETEN[Math.floor(n / 4) % 3] : 'bier', 30000));
-    n++;
-  }
-  // Fischbrötchen an der Bude (Tresen zur Huntestraße)
-  s.push(slot('stadt', 0, 39, 11, 'fisch', 8000));
-
+  d.items.forEach((it, i) => s.push(slot('stadt', i, it.x, it.y, it.kind, ITEM_RESPAWN[it.kind])));
   // Brasserie: Bier am Tresen, Kurze, und selten der Charly
   [2, 4, 6, 9, 11].forEach((x, i) => s.push(slot('brasserie', i, x, 3, 'bier', 15000)));
   s.push(slot('brasserie', 0, 8, 3, 'kurzer', 45000));
@@ -349,37 +329,19 @@ function buildSlots(): Slot[] {
   return s;
 }
 
-export const SLOTS: Slot[] = buildSlots();
+export const SLOTS: Slot[] = [];
 
 /* ------------------------------------------------------------------ */
 /* Ordnungsamt-Streife: läuft eine feste Runde, Position folgt der Uhr  */
 /* ------------------------------------------------------------------ */
 
-export const PATROL: [number, number][] = [
-  [12.5, 13.5],
-  [66.5, 13.5],
-  [31.5, 13.5],
-  [31.5, 41.5],
-  [80.5, 41.5],
-  [80.5, 58.5],
-  [58.5, 58.5],
-  [58.5, 41.5],
-  [31.5, 41.5],
-  [31.5, 47.5],
-  [54.5, 47.5],
-  [31.5, 47.5],
-  [31.5, 41.5],
-  [12.5, 41.5],
-];
-
-const segLens = PATROL.map((p, i) => {
-  const q = PATROL[(i + 1) % PATROL.length];
-  return Math.hypot(q[0] - p[0], q[1] - p[1]);
-});
-export const PATROL_LEN = segLens.reduce((a, b) => a + b, 0);
+export const PATROL: [number, number][] = [];
+let segLens: number[] = [];
+export let PATROL_LEN = 1;
 
 /** Position der Streife bei Strecke s (in Kacheln, wird umgebrochen). */
 export function patrolAt(s: number): { x: number; y: number; dir: number } {
+  if (!PATROL.length) return { x: -10, y: -10, dir: 0 };
   let d = ((s % PATROL_LEN) + PATROL_LEN) % PATROL_LEN;
   for (let i = 0; i < PATROL.length; i++) {
     if (d <= segLens[i]) {
@@ -440,3 +402,5 @@ export function pathTo(map: GameMap, prev: Int32Array, tx: number, ty: number): 
   }
   return out.reverse();
 }
+
+setStadt(DEFAULT_STADT);

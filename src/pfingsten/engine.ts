@@ -63,6 +63,8 @@ export interface Actor {
   peeUntil: number;
   caughtUntil: number;
   doorCooldown: number;
+  /** durch welche Tür man hineinging (Index in DOORS) */
+  entry: number;
   bot?: { path: { x: number; y: number }[]; think: number; target?: string };
   remote?: boolean;
 }
@@ -266,8 +268,10 @@ export class Game {
     if (a.doorCooldown === 0) {
       const t = tileAt(map, a.x, a.y);
       if (a.map === 'stadt' && t === 'D') {
-        const d = DOORS.find((d) => d.x === Math.floor(a.x) && d.y === Math.floor(a.y));
+        const di = DOORS.findIndex((d) => d.x === Math.floor(a.x) && d.y === Math.floor(a.y));
+        const d = DOORS[di];
         if (d) {
+          a.entry = di;
           const inner = MAPS[d.to];
           a.map = d.to;
           a.x = inner.spawn.x;
@@ -277,7 +281,7 @@ export class Game {
           if (a.bot) a.bot.path = [];
         }
       } else if (a.map !== 'stadt' && t === 'E') {
-        const d = DOORS.find((d) => d.to === a.map)!;
+        const d = DOORS[a.entry]?.to === a.map ? DOORS[a.entry] : DOORS.find((d) => d.to === a.map) ?? { x: Math.floor(MAPS.stadt.spawn.x), y: Math.floor(MAPS.stadt.spawn.y), out: 1 as const };
         a.map = 'stadt';
         a.x = d.x + 0.5;
         a.y = d.y + 0.5 + d.out * 1.1;
@@ -437,7 +441,7 @@ export class Game {
   private planBot(b: Actor, now: number) {
     const map = MAPS[b.map];
     const { dist, prev } = bfs(map, Math.floor(b.x), Math.floor(b.y));
-    const d = (x: number, y: number) => dist[y * map.w + x];
+    const d = (x: number, y: number) => (x < 0 || y < 0 ? -1 : dist[y * map.w + x]);
     let best: { cost: number; x: number; y: number } | null = null;
     const consider = (x: number, y: number, cost: number) => {
       if (cost < 0) return;
@@ -446,8 +450,8 @@ export class Game {
     };
     const exitOrDoor = (to: MapId) => {
       if (b.map === 'stadt') {
-        const door = DOORS.find((x) => x.to === to)!;
-        return { x: door.x, y: door.y };
+        const door = DOORS.find((x) => x.to === to);
+        return door ? { x: door.x, y: door.y } : { x: -1, y: -1 };
       }
       const ey = map.h - 2;
       return { x: map.tiles[ey].indexOf('E'), y: ey };
@@ -494,7 +498,7 @@ export class Game {
 }
 
 function mkActor(id: string, name: string, look: Look, map: MapId, x: number, y: number): Actor {
-  return { id, name, look, map, x, y, dir: 0, moving: false, anim: 0, beers: 0, drinking: 0, drinkTotal: 1, niete: false, bladder: 0, fx: {}, peeUntil: 0, caughtUntil: 0, doorCooldown: 0 };
+  return { id, name, look, map, x, y, dir: 0, moving: false, anim: 0, beers: 0, drinking: 0, drinkTotal: 1, niete: false, bladder: 0, fx: {}, peeUntil: 0, caughtUntil: 0, doorCooldown: 0, entry: -1 };
 }
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
