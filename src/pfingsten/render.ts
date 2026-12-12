@@ -1,16 +1,16 @@
 /** Zeichnet die Welt auf das Canvas: Karte, Gegenstände, Figuren, Namen. */
 import { avatarSprite, itemSprite, npcSprite, type NpcKind, paintMap, SPR_DENSITY, SPR_FOOT, SPR_H, SPR_W } from './art';
 import { type Actor, type Game, RULES } from './engine';
-import { BUILDINGS, MAPS, type MapId, NIETEN, SLOTS } from './map';
+import { BUILDINGS, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from './map';
 
-const statics = new Map<MapId, HTMLCanvasElement>();
+const statics = new Map<MapId, { v: number; c: HTMLCanvasElement }>();
 function staticOf(id: MapId) {
-  let c = statics.get(id);
-  if (!c) {
-    c = paintMap(MAPS[id]);
-    statics.set(id, c);
+  let s = statics.get(id);
+  if (!s || (id === 'stadt' && s.v !== stadtVersion)) {
+    s = { v: stadtVersion, c: paintMap(MAPS[id]) };
+    statics.set(id, s);
   }
-  return c;
+  return s.c;
 }
 
 /** Feste Figuren in den Innenräumen (Wirt, Koch, Band). */

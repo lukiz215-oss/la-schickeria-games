@@ -2,7 +2,7 @@
  * Pixel-Grafik für „Gildehausen“, komplett im Code gezeichnet (keine fremden Assets).
  * Stadt: 16 Pixel je Kachel. Innenräume: 32 Pixel je Kachel, also doppelt so fein.
  */
-import { BUILDINGS, DOORS, hash, type GameMap, type ItemKind, walkableChar } from './map';
+import { BUILDINGS, hash, type GameMap, type ItemKind, walkableChar } from './map';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -84,6 +84,11 @@ function groundBase(ctx: Ctx, c: string, x: number, y: number, X: number, Y: num
     case 'Y': {
       R(ctx, X, Y, 16, 16, '#4a4c51');
       for (let k = 0; k < 7; k++) R(ctx, X + Math.floor(n(k) * 16), Y + Math.floor(n(k + 7) * 16), 1, 1, n(k + 2) > 0.5 ? '#55575d' : '#404247');
+      break;
+    }
+    case 'W': {
+      R(ctx, X, Y, 16, 16, '#2f6f9a');
+      for (let k = 0; k < 3; k++) R(ctx, X + Math.floor(n(k) * 12), Y + 3 + k * 5, 4, 1, '#5fa3cf');
       break;
     }
     case 'g':
@@ -379,6 +384,26 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
       }
       break;
     }
+    case 'lokal': {
+      roof(0, H - 30, '#6e3626');
+      const fy = Y + H - 30;
+      R(ctx, X, fy, W, 30, '#7a2a20');
+      R(ctx, X, fy, W, 2, '#2a1a12');
+      for (let r = fy + 4; r < fy + 28; r += 4) R(ctx, X, r, W, 1, '#5e2018');
+      R(ctx, X + 4, fy + 4, W - 8, 4, '#1a1410');
+      R(ctx, X + 6, fy + 5, W - 12, 2, '#e9c46a');
+      for (let wx = X + 4; wx < X + W - 10; wx += 18) {
+        if (door && Math.abs(wx + 5 - (door.X + 8)) < 12) continue;
+        R(ctx, wx, fy + 11, 11, 13, '#3a2416');
+        R(ctx, wx + 1, fy + 12, 9, 11, '#ffd98a');
+        R(ctx, wx + 5, fy + 12, 1, 11, '#8a6a2a');
+      }
+      if (door) {
+        R(ctx, door.X + 3, door.Y + 2, 10, 14, '#3a2416');
+        R(ctx, door.X + 4, door.Y + 3, 8, 5, '#ffd98a');
+      }
+      break;
+    }
     case 'kino': {
       roof(0, H - 24, '#6a6a70');
       const fy = Y + H - 24;
@@ -456,7 +481,6 @@ export function paintStadt(map: GameMap): HTMLCanvasElement {
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
   for (let y = 1; y < map.h; y++)
     for (let x = 0; x < map.w; x++) if (walkableChar(t[y][x]) && (t[y - 1][x] === 'H' || t[y - 1][x] === 'S')) ctx.fillRect(x * T, y * T, T, 3);
-  void DOORS;
   return c;
 }
 
