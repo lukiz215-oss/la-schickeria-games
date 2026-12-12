@@ -7,7 +7,11 @@
 
 import defaultStadt from './stadt.json';
 
-export type MapId = 'stadt' | 'brasserie' | 'zorbas' | 'ratskeller' | 'zelt';
+/** 'stadt', ein fester Innenraum oder die ID eines eigenen Innenraums aus der Kartendatei */
+export type MapId = string;
+/** Fest eingebaute Innenräume; eigene Innenräume nutzen einen davon als Grafikstil */
+export type BaseInterior = 'brasserie' | 'zorbas' | 'ratskeller' | 'zelt';
+export const BASE_INTERIORS: BaseInterior[] = ['brasserie', 'zorbas', 'ratskeller', 'zelt'];
 
 export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'runde' | 'wasser' | 'cola' | 'fanta';
 
@@ -46,7 +50,7 @@ export interface Building {
   h: number;
   door?: { x: number; y: number };
   /** Innenraum hinter der Tür */
-  interior?: Exclude<MapId, 'stadt'>;
+  interior?: MapId;
   /** Eigenes Aussehen, im Editor aus Fotos entworfen; ersetzt dann die Stilvorlage */
   look?: BuildingLook;
 }
@@ -81,7 +85,9 @@ export interface GameMap {
   spawn: { x: number; y: number };
   /** Innenräume werden näher herangezoomt */
   zoom: number;
-  style: 'stadt' | 'brasserie' | 'zorbas' | 'ratskeller' | 'zelt';
+  style: 'stadt' | BaseInterior;
+  /** eigene Farben für Boden, Wände, Tresen (eigene Innenräume) */
+  colors?: Partial<InteriorColors>;
   /** Toiletten: Stellen, an denen man die Pinkelpause macht */
   wc: { x: number; y: number }[];
 }
@@ -126,6 +132,35 @@ export interface StadtData {
   items: StadtItem[];
   /** Runde der Ordnungsamt-Streife (Kachelkoordinaten, geschlossene Schleife) */
   patrol: [number, number][];
+  /** Eigene Innenräume, auf die Gebäude per `interior` verweisen können */
+  interiors?: CustomInterior[];
+}
+
+export interface InteriorColors {
+  floor: string;
+  floor2: string;
+  wall: string;
+  wallTop: string;
+  counter: string;
+  counterTop: string;
+  table: string;
+}
+
+/**
+ * Eigener Innenraum als Zeichenraster (32 px je Kachel im Spiel).
+ * Legende: # Wand oben · w Wandfläche · . Boden · _ hinter dem Tresen (gesperrt) · B Tresen · R Regal
+ * T Tisch · c Stuhl · b Bank · P Pflanze · K WC-Tür · G Grill · Q Bühne · k Fass · V Pfeiler
+ * E Ausgang (genau in der vorletzten Zeile, unterste Zeile ist Wand).
+ */
+export interface CustomInterior {
+  id: string;
+  name: string;
+  /** Grafikstil der Möbel und Details */
+  base: BaseInterior;
+  rows: string[];
+  colors?: Partial<InteriorColors>;
+  /** Getränke und Spezials drinnen (Kachelkoordinaten) */
+  items?: StadtItem[];
 }
 
 export const DEFAULT_STADT = defaultStadt as unknown as StadtData;
@@ -137,12 +172,25 @@ export const BUILDINGS: Building[] = [];
 export const DOORS: Door[] = [];
 
 /** Innenräume, die ein Gebäude haben kann. */
-export const INTERIORS: { id: Exclude<MapId, 'stadt'>; name: string }[] = [
+export const INTERIORS: { id: MapId; name: string }[] = [];
+const BASE_INTERIOR_LIST: { id: BaseInterior; name: string }[] = [
   { id: 'brasserie', name: 'Brasserie' },
   { id: 'zorbas', name: 'Zorbas' },
   { id: 'ratskeller', name: 'Ratskeller' },
   { id: 'zelt', name: 'Festzelt' },
 ];
+let customIds: string[] = [];
+
+/** Prüft einen eigenen Innenraum; liefert eine Fehlermeldung oder null. */
+export function checkInterior(ci: CustomInterior): string | null {
+  if (!/^[a-z0-9_-]{2,30}$/.test(ci.id ?? '')) return 'ID nur aus a-z, 0-9, - und _';
+  if (!ci.rows?.length || ci.rows.length < 4) return 'zu wenige Zeilen';
+  const w = ci.rows[0].length;
+  if (w < 4) return 'zu schmal';
+  if (ci.rows.some((r) => r.length !== w)) return 'Zeilen sind unterschiedlich lang';
+  if (!ci.rows[ci.rows.length - 2].includes('E')) return 'Ausgang E fehlt in der vorletzten Zeile';
+  return null;
+}
 
 export const ITEM_RESPAWN: Record<ItemKind, number> = {
   bier: 30000,
@@ -169,12 +217,21 @@ function stampStadt(d: StadtData): string[][] {
 
 /** Aktive Stadtkarte setzen: Kacheln, Gebäude, Türen, Gegenstände, Streife. */
 export function setStadt(d: StadtData) {
+  // eigene Innenräume neu anmelden
+  for (const id of customIds) delete MAPS[id];
+  customIds = [];
+  for (const ci of d.interiors ?? []) {
+    if (BASE_INTERIORS.includes(ci.id as BaseInterior) || ci.id === 'stadt' || checkInterior(ci)) continue;
+    MAPS[ci.id] = { ...mk(ci.id, ci.name, ci.rows, ci.base), colors: ci.colors };
+    customIds.push(ci.id);
+  }
+  INTERIORS.splice(0, INTERIORS.length, ...BASE_INTERIOR_LIST, ...(d.interiors ?? []).filter((ci) => customIds.includes(ci.id)).map((ci) => ({ id: ci.id, name: ci.name })));
   const tiles = stampStadt(d);
   BUILDINGS.splice(0, BUILDINGS.length, ...d.buildings.map((b) => ({ ...b })));
   DOORS.splice(
     0,
     DOORS.length,
-    ...d.buildings.filter((b) => b.door && b.interior).map((b) => ({ x: b.door!.x, y: b.door!.y, to: b.interior!, out: (b.door!.y === b.y ? -1 : 1) as 1 | -1 })),
+    ...d.buildings.filter((b) => b.door && b.interior && MAPS[b.interior]).map((b) => ({ x: b.door!.x, y: b.door!.y, to: b.interior!, out: (b.door!.y === b.y ? -1 : 1) as 1 | -1 })),
   );
   MAPS.stadt = { id: 'stadt', name: 'Wildeshausen', w: d.w, h: d.h, tiles, spawn: { x: d.spawn.x + 0.5, y: d.spawn.y + 0.5 }, zoom: 1, style: 'stadt', wc: wcSpots(tiles) };
   SLOTS.splice(0, SLOTS.length, ...buildSlots(d));
@@ -284,12 +341,13 @@ export const MAPS: Record<MapId, GameMap> = {
   zelt: mk('zelt', 'Festzelt', ZELT),
 };
 
-function mk(id: Exclude<MapId, 'stadt'>, name: string, rows: string[]): GameMap {
+function mk(id: MapId, name: string, rows: string[], style: BaseInterior = id as BaseInterior): GameMap {
   const tiles = grid(rows);
   const h = tiles.length;
   const w = tiles[0].length;
   const ex = tiles[h - 2].indexOf('E');
-  return { id, name, w, h, tiles, spawn: { x: ex + 1, y: h - 2.6 }, zoom: id === 'zelt' ? 1.3 : 1.5, style: id, wc: wcSpots(tiles) };
+  const twoWide = tiles[h - 2][ex + 1] === 'E';
+  return { id, name, w, h, tiles, spawn: { x: ex + (twoWide ? 1 : 0.5), y: h - 2.6 }, zoom: w > 22 ? 1.3 : 1.5, style, wc: wcSpots(tiles) };
 }
 
 export function tileAt(map: GameMap, x: number, y: number): string | undefined {
@@ -348,6 +406,9 @@ function buildSlots(d: StadtData): Slot[] {
   s.push(slot('zelt', 0, 25, 10, 'fanta', 15000));
   s.push(slot('zelt', 1, 17, 10, 'bier', 20000));
   s.push(slot('zelt', 2, 5, 10, 'bier', 20000));
+
+  // Eigene Innenräume
+  for (const ci of d.interiors ?? []) if (MAPS[ci.id]) (ci.items ?? []).forEach((it, i) => s.push(slot(ci.id, i, it.x, it.y, it.kind, Math.round(ITEM_RESPAWN[it.kind] / 2))));
   return s;
 }
 

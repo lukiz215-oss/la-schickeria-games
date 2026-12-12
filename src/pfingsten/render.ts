@@ -6,7 +6,7 @@ import { BUILDINGS, DOORS, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from 
 const statics = new Map<MapId, { v: number; c: HTMLCanvasElement }>();
 function staticOf(id: MapId) {
   let s = statics.get(id);
-  if (!s || (id === 'stadt' && s.v !== stadtVersion)) {
+  if (!s || s.v !== stadtVersion) {
     s = { v: stadtVersion, c: paintMap(MAPS[id]) };
     statics.set(id, s);
   }
@@ -42,8 +42,24 @@ function insideNpcs(map: MapId, t: number): { kind: NpcKind; x: number; y: numbe
         { kind: 'band', x: 17.5, y: 3.4, dir: 0, frame: bounce ? 2 : 0 },
       ];
     }
-    default:
-      return [];
+    default: {
+      // Eigener Innenraum: Wirt läuft hinter dem Tresen auf und ab
+      const m = MAPS[map];
+      if (!m || m.style === 'stadt') return [];
+      let best = -1;
+      let row = 0;
+      m.tiles.forEach((r, y) => {
+        const n = r.filter((c) => c === '_').length;
+        if (n > best) {
+          best = n;
+          row = y;
+        }
+      });
+      if (best < 2) return [];
+      const xs = m.tiles[row].map((c, x) => (c === '_' ? x : -1)).filter((x) => x >= 0);
+      const p = pace(xs[0] + 0.5, xs[xs.length - 1] + 0.5, 0.8);
+      return [{ kind: 'wirt', x: p.v, y: row + 0.75, dir: p.d, frame: fr }];
+    }
   }
 }
 

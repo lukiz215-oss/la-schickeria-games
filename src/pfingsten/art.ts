@@ -852,7 +852,7 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
 
 export function paintInterior(map: GameMap): HTMLCanvasElement {
   const [c, ctx] = canvas(map.w * 32, map.h * 32);
-  const s = STYLES[map.style];
+  const s = { ...STYLES[map.style], ...map.colors };
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) interiorTile(ctx, map, s, map.tiles[y][x], x, y);
   // Ausgang in der Wand unten
   const ey = map.h - 1;
