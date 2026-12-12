@@ -15,6 +15,7 @@ Top-down-Stadtspiel zum Wildeshauser Gildefest. Code in `src/pfingsten/`:
 - `engine.ts`: Spiellogik, alle Zahlen zum Feintunen in `RULES`.
 - `net.ts`: Probewelt lokal mit Bots oder gemeinsame Welt über Firebase (`pfingsten/<code>`), höchstens 5 Leute pro Welt.
 - `stadt.json`: Standardkarte. Eigene Karten baut man im Karteneditor unter `#/gildehausen/editor` (Satellitenbild als Vorlage einlegen, Boden malen, Gebäude aufziehen, Türen, Getränke, Streife, Startpunkt). „Datei exportieren“ erzeugt eine JSON-Datei, die `stadt.json` ersetzen kann.
+- `photo.ts` + `PhotoDesigner.tsx`: Gebäude-Aussehen aus Fotos. Im Editor ein Gebäude wählen, Fassadenfoto laden; der Browser liest Farben, Fensterachsen und Markise aus und baut eine Pixel-Fassade (`look` am Gebäude, gezeichnet in `art.ts` › `drawLook`). Die Fotos selbst werden nicht gespeichert.
 - `voice.ts` + `worker/livekit-token.js`: Video-Chat bei Nähe über LiveKit. Ausgeblendet, solange in `livekit-config.ts` keine Worker-Adresse steht. Einrichtung: siehe Anleitung im Projekt.
 
 ## Einrichten

@@ -2,7 +2,7 @@
  * Pixel-Grafik für „Gildehausen“, komplett im Code gezeichnet (keine fremden Assets).
  * Stadt: 16 Pixel je Kachel. Innenräume: 32 Pixel je Kachel, also doppelt so fein.
  */
-import { BUILDINGS, hash, type GameMap, type ItemKind, walkableChar } from './map';
+import { BUILDINGS, type Building, type BuildingLook, hash, type GameMap, type ItemKind, walkableChar } from './map';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -229,6 +229,108 @@ function fountain(ctx: Ctx, X: number, Y: number) {
 
 /* ---------- Besondere Gebäude ---------- */
 
+const pxCache = new Map<string, HTMLCanvasElement>();
+/** Pixel-Fassade aus dem Editor in ein Canvas entpacken (gecacht). */
+function facadeCanvas(px: NonNullable<BuildingLook['px']>) {
+  const key = px.w + 'x' + px.h + px.pal.join('') + px.d.length + px.d.slice(0, 64) + px.d.slice(-64);
+  let c = pxCache.get(key);
+  if (c) return c;
+  const [cv, cx] = canvas(px.w, px.h);
+  const img = cx.createImageData(px.w, px.h);
+  const pal = px.pal.map((h) => {
+    const n = parseInt(h.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  });
+  for (let i = 0; i < px.w * px.h; i++) {
+    const p = pal[parseInt(px.d[i] ?? '0', 36)] ?? pal[0];
+    img.data[i * 4] = p[0];
+    img.data[i * 4 + 1] = p[1];
+    img.data[i * 4 + 2] = p[2];
+    img.data[i * 4 + 3] = 255;
+  }
+  cx.putImageData(img, 0, 0);
+  c = cv;
+  pxCache.set(key, c);
+  return c;
+}
+
+/** Gebäude mit eigenem Aussehen (aus dem Foto-Entwurf im Editor). */
+function drawLook(ctx: Ctx, b: Building, L: BuildingLook, X: number, Y: number, W: number, H: number, door: { X: number; Y: number } | null) {
+  const fh = Math.max(12, Math.min(L.fh || 32, H - (H >= 32 ? 8 : 0)));
+  const rh = H - fh;
+  // Dach von oben
+  if (rh > 0) {
+    R(ctx, X, Y, W, rh, L.roof);
+    if (L.roofKind === 'ziegel') {
+      for (let r = 0; r < rh; r += 3) R(ctx, X, Y + r, W, 1, shade(L.roof, -0.18));
+      for (let r = 0; r < rh; r += 3) for (let k = (r / 3) % 2 ? 2 : 5; k < W; k += 6) R(ctx, X + k, Y + r + 1, 1, 2, shade(L.roof, -0.1));
+    } else if (L.roofKind === 'schiefer') {
+      for (let r = 0; r < rh; r += 4) for (let k = (r / 4) % 2 ? 0 : 4; k < W; k += 8) R(ctx, X + k, Y + r, 7, 3, shade(L.roof, ((k + r) % 3) * 0.06 - 0.06));
+    } else {
+      R(ctx, X + 3, Y + 3, W - 6, rh - 5, shade(L.roof, 0.08));
+      R(ctx, X + W - 14, Y + 5, 8, 6, shade(L.roof, -0.25));
+    }
+    R(ctx, X, Y, W, 1, shade(L.roof, 0.3));
+    R(ctx, X, Y, 1, rh, shade(L.roof, -0.35));
+    R(ctx, X + W - 1, Y, 1, rh, shade(L.roof, -0.35));
+    R(ctx, X, Y + rh - 2, W, 2, shade(L.roof, -0.4));
+  }
+  const fy = Y + rh;
+  if (L.mode === 'foto' && L.px) {
+    ctx.drawImage(facadeCanvas(L.px), X, fy, W, fh);
+    R(ctx, X, fy, W, 1, shade(L.trim, -0.3));
+  } else {
+    R(ctx, X, fy, W, fh, L.wall);
+    R(ctx, X, fy, W, 3, L.trim);
+    R(ctx, X, fy + 3, W, 1, shade(L.wall, -0.2));
+    R(ctx, X, fy + fh - 3, W, 3, shade(L.wall, -0.28));
+    // Fensterachsen gleichmäßig, Platz für Schild oben
+    const top = fy + (L.sign ? 10 : 6);
+    const winH = Math.max(6, Math.min(16, fh - (top - fy) - 6));
+    const rows = fh >= 44 ? 2 : 1;
+    const step = W / L.cols;
+    const winW = Math.max(5, Math.min(12, Math.floor(step * 0.6)));
+    for (let r = 0; r < rows; r++)
+      for (let i = 0; i < L.cols; i++) {
+        const wx = Math.round(X + step * (i + 0.5) - winW / 2);
+        const wy = top + r * (winH + 5);
+        if (r === rows - 1 && door && door.Y > fy - 16 && Math.abs(wx + winW / 2 - (door.X + 8)) < winW / 2 + 7) continue;
+        R(ctx, wx - 1, wy - 1, winW + 2, winH + 2, L.trim);
+        R(ctx, wx, wy, winW, winH, L.win);
+        R(ctx, wx, wy, winW, 2, shade(L.win, 0.35));
+        R(ctx, wx + 1, wy + 2, 2, 2, shade(L.win, 0.55));
+        R(ctx, wx + Math.floor(winW / 2), wy, 1, winH, L.trim);
+        R(ctx, wx - 1, wy + winH + 1, winW + 2, 1, shade(L.trim, -0.3));
+      }
+    if (L.sign) {
+      const sw = Math.min(W - 8, Math.max(20, b.name.length * 4));
+      R(ctx, X + (W - sw) / 2, fy + 4, sw, 5, '#1a1410');
+      for (let k = 2; k < sw - 2; k += 3) R(ctx, X + (W - sw) / 2 + k, fy + 6, 2, 1, '#e9c46a');
+    }
+  }
+  if (L.awning && door) {
+    const ax = door.X - 6;
+    for (let k = 0; k < 28; k += 4) R(ctx, ax + k, door.Y - 6, 4, 5, (k / 4) % 2 ? '#f4f1ea' : L.awning);
+    R(ctx, ax, door.Y - 1, 28, 1, shade(L.awning, -0.35));
+  }
+  if (door) {
+    R(ctx, door.X + 2, door.Y + 1, 12, 15, shade(L.door, -0.45));
+    R(ctx, door.X + 3, door.Y + 2, 10, 14, L.door);
+    R(ctx, door.X + 4, door.Y + 3, 8, 5, '#ffd98a');
+    R(ctx, door.X + 11, door.Y + 10, 1, 2, '#e9c46a');
+  }
+}
+
+/** Ein einzelnes Gebäude als Vorschaubild (für den Editor). */
+export function buildingPreview(b: Building): HTMLCanvasElement {
+  const [c, ctx] = canvas(b.w * 16 + 16, b.h * 16 + 16);
+  R(ctx, 0, 0, c.width, c.height, '#b9b0a3');
+  for (let y = 0; y < c.height; y += 8) for (let x = (y / 8) % 2 ? 0 : 4; x < c.width; x += 8) R(ctx, x, y, 1, 1, '#a39a8c');
+  const local = { ...b, x: 0.5, y: 0.5, door: b.door ? { x: b.door.x - b.x + 0.5, y: b.door.y - b.y + 0.5 } : undefined };
+  drawBuilding(ctx, local);
+  return c;
+}
+
 function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
   const X = b.x * 16;
   const Y = b.y * 16;
@@ -242,6 +344,10 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
     R(ctx, X, Y + top, 1, h, shade(base, -0.35));
     R(ctx, X + W - 1, Y + top, 1, h, shade(base, -0.35));
   };
+  if (b.look) {
+    drawLook(ctx, b, b.look, X, Y, W, H, door);
+    return;
+  }
   switch (b.style) {
     case 'brasserie': {
       roof(0, H - 32, '#3d4652');

@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { itemSprite, paintMap } from './art';
 import { bfs, type Building, DEFAULT_STADT, INTERIORS, type ItemKind, MAPS, setStadt, type StadtData, walkableChar } from './map';
 import { ITEM_INFO } from './engine';
+import { PhotoDesigner } from './PhotoDesigner';
+import { dominantColor } from './photo';
 import { loadCustomMap, saveCustomMap, setCustomMapActive } from './custom-map';
 import './pfingsten.css';
 
@@ -348,6 +350,20 @@ export function Editor() {
     commit(next);
   };
 
+  /** Dachfarbe aus dem Vorlagenbild unter dem ausgewählten Gebäude */
+  const bgRoof = () => {
+    if (!bg || !b) return null;
+    const k = 16 / bg.scale; // Bildpixel je Kachel
+    const sx = (b.x - bg.x) * k;
+    const sy = (b.y - bg.y) * k;
+    const sw = b.w * k;
+    const sh = Math.max(1, b.h - 2) * k; // untere Reihen sind eher Fassade/Schatten
+    if (sx + sw <= 0 || sy + sh <= 0 || sx >= bg.img.width || sy >= bg.img.height) return null;
+    const cx = Math.max(0, sx);
+    const cy = Math.max(0, sy);
+    return dominantColor(bg.img, cx, cy, Math.min(bg.img.width, sx + sw) - cx, Math.min(bg.img.height, sy + sh) - cy);
+  };
+
   /* ---------------- Datei & Speichern ---------------- */
   const save = () => {
     saveCustomMap(data);
@@ -515,6 +531,7 @@ export function Editor() {
                 >
                   Gebäude löschen
                 </button>
+                <PhotoDesigner b={b} bgRoof={bgRoof} onLook={(look) => updB({ look })} />
               </div>
             )}
           </section>
