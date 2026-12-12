@@ -6,7 +6,7 @@ Browser-Partyspiel: Host legt ein Spiel an, Gäste treten per QR-Code oder 4-ste
 - Frontend: Vite + TypeScript + Preact, statisch auf GitHub Pages
 - Echtzeit: Firebase Realtime Database + Anonymous Auth (Gratis-Tarif Spark)
 
-## Pfingsten (`#/pfingsten`)
+## Gildehausen (`#/gildehausen`, früher `#/pfingsten`)
 
 Top-down-Stadtspiel zum Wildeshauser Gildefest. Code in `src/pfingsten/`:
 

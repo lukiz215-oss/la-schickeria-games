@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 310" width="240" height="310">
+  <!-- Wappen „Gildehausen“: frei nach dem Wildeshauser Stadtwappen (rote Doppelturm-Kirche auf Silber, Rose,
+       blaues Portal). Statt des heiligen Alexander steht ein Bier im Portal, als Helmzier der Gilde-Zylinder. -->
+  <defs>
+    <clipPath id="schild">
+      <path d="M40 62 H200 V160 Q200 236 120 268 Q40 236 40 160 Z" />
+    </clipPath>
+    <pattern id="mauer" width="16" height="10" patternUnits="userSpaceOnUse">
+      <rect width="16" height="10" fill="#c8102e" />
+      <path d="M0 9.5 H16 M8 0 V9.5" stroke="#5a0a14" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <!-- Helmzier: Zylinder mit Blumen -->
+  <g>
+    <rect x="88" y="6" width="64" height="44" rx="3" fill="#141418" />
+    <rect x="136" y="8" width="7" height="40" fill="#34343e" />
+    <rect x="88" y="36" width="64" height="9" fill="#7a1424" />
+    <ellipse cx="120" cy="52" rx="48" ry="7" fill="#141418" />
+    <g transform="translate(98 40)">
+      <circle r="6" fill="#e63946" /><circle r="2.4" fill="#ffd23f" />
+    </g>
+    <g transform="translate(110 38)">
+      <circle r="5" fill="#ffffff" /><circle r="2" fill="#ffd23f" />
+    </g>
+    <g transform="translate(121 41)">
+      <circle r="5.5" fill="#e63946" /><circle r="2.2" fill="#ffd23f" />
+    </g>
+    <path d="M128 41 q8 -6 14 0 q-8 5 -14 0z" fill="#3f8f4a" />
+  </g>
+
+  <!-- Schild -->
+  <path d="M40 62 H200 V160 Q200 236 120 268 Q40 236 40 160 Z" fill="#f4f3ef" />
+  <g clip-path="url(#schild)">
+    <!-- Türme -->
+    <rect x="58" y="104" width="38" height="170" fill="url(#mauer)" stroke="#1a1a1a" stroke-width="2" />
+    <rect x="144" y="104" width="38" height="170" fill="url(#mauer)" stroke="#1a1a1a" stroke-width="2" />
+    <path d="M56 106 L77 74 L98 106 Z" fill="#2f7a3a" stroke="#1a1a1a" stroke-width="2" />
+    <path d="M142 106 L163 74 L184 106 Z" fill="#2f7a3a" stroke="#1a1a1a" stroke-width="2" />
+    <circle cx="77" cy="72" r="4.5" fill="#e9c46a" stroke="#1a1a1a" stroke-width="1.5" />
+    <circle cx="163" cy="72" r="4.5" fill="#e9c46a" stroke="#1a1a1a" stroke-width="1.5" />
+    <!-- Schiff mit Giebel -->
+    <rect x="96" y="148" width="48" height="130" fill="url(#mauer)" stroke="#1a1a1a" stroke-width="2" />
+    <path d="M94 150 L120 118 L146 150 Z" fill="#9c2a1e" stroke="#1a1a1a" stroke-width="2" />
+    <path d="M100 145 L120 122 L140 145" fill="none" stroke="#6a1a12" stroke-width="2" />
+    <!-- Turmfenster mit Kreuzen -->
+    <g fill="#1a1a1a">
+      <path d="M68 140 v-8 a4 4 0 0 1 8 0 v8z M78 140 v-8 a4 4 0 0 1 8 0 v8z" />
+      <path d="M154 140 v-8 a4 4 0 0 1 8 0 v8z M164 140 v-8 a4 4 0 0 1 8 0 v8z" />
+      <path d="M75 112 h4 v4 h4 v4 h-4 v4 h-4 v-4 h-4 v-4 h4z" />
+      <path d="M161 112 h4 v4 h4 v4 h-4 v4 h-4 v-4 h-4 v-4 h4z" />
+      <path d="M100 196 v-12 a5 5 0 0 1 10 0 v12z M130 196 v-12 a5 5 0 0 1 10 0 v12z" />
+    </g>
+    <!-- Blaues Portal mit goldenem Bier -->
+    <path d="M106 252 V214 a14 14 0 0 1 28 0 V252 Z" fill="#2b59c3" stroke="#1a1a1a" stroke-width="2.5" />
+    <rect x="111" y="216" width="16" height="26" rx="2" fill="#e9b13a" stroke="#1a1a1a" stroke-width="1.5" />
+    <rect x="114" y="219" width="3" height="20" fill="#ffd977" />
+    <path d="M109 218 q3 -7 9 -4 q4 -5 9 0 q4 -1 3 4 z" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.2" />
+    <path d="M127 222 h4 a3 3 0 0 1 3 3 v8 a3 3 0 0 1 -3 3 h-4" fill="none" stroke="#1a1a1a" stroke-width="2" />
+    <!-- Rose (wie im Wildeshauser Wappen) -->
+    <g transform="translate(120 170)">
+      <g fill="#3f8f4a">
+        <path d="M0 -20 L3 -12 L-3 -12 Z" transform="rotate(36)" />
+        <path d="M0 -20 L3 -12 L-3 -12 Z" transform="rotate(108)" />
+        <path d="M0 -20 L3 -12 L-3 -12 Z" transform="rotate(180)" />
+        <path d="M0 -20 L3 -12 L-3 -12 Z" transform="rotate(252)" />
+        <path d="M0 -20 L3 -12 L-3 -12 Z" transform="rotate(324)" />
+      </g>
+      <g fill="#e63946" stroke="#1a1a1a" stroke-width="1.5">
+        <circle cx="0" cy="-9" r="7.5" />
+        <circle cx="8.6" cy="-2.8" r="7.5" />
+        <circle cx="5.3" cy="7.3" r="7.5" />
+        <circle cx="-5.3" cy="7.3" r="7.5" />
+        <circle cx="-8.6" cy="-2.8" r="7.5" />
+      </g>
+      <circle r="5.5" fill="#e9c46a" stroke="#1a1a1a" stroke-width="1.2" />
+    </g>
+  </g>
+  <path d="M40 62 H200 V160 Q200 236 120 268 Q40 236 40 160 Z" fill="none" stroke="#1a1a1a" stroke-width="5" />
+  <path d="M46 68 H194 V160 Q194 230 120 261 Q46 230 46 160 Z" fill="none" stroke="#e9c46a" stroke-width="2" />
+
+  <!-- Band -->
+  <path d="M6 266 L34 258 Q120 278 206 258 L234 266 L224 280 L234 294 L206 290 Q120 310 34 290 L6 294 L16 280 Z" fill="#c8102e" stroke="#1a1a1a" stroke-width="2.5" />
+  <text x="120" y="292" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="17" letter-spacing="2.5" fill="#ffffff">GILDEHAUSEN</text>
+</svg>

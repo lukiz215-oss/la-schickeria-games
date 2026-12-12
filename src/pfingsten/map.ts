@@ -1,5 +1,5 @@
 /**
- * Karten für „Pfingsten“: die Wildeshauser Innenstadt (grob nach Lukas' Skizze auf dem Satellitenbild)
+ * Karten für „Gildehausen“: die Wildeshauser Innenstadt (grob nach Lukas' Skizze auf dem Satellitenbild)
  * und die Innenräume. Alles ist Daten, damit die genauere Skizze später nur Zahlen ändert.
  *
  * Koordinaten: Kacheln, x nach rechts, y nach unten. Eine Kachel ≈ 11 m in der Skizze.

@@ -30,7 +30,7 @@ export function Pfingsten() {
 
   useEffect(() => {
     const title = document.title;
-    document.title = 'Pfingsten · La Schickeria';
+    document.title = 'Gildehausen · La Schickeria';
     return () => {
       document.title = title;
     };
@@ -108,8 +108,9 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
   return (
     <main class="pf-menu">
       <a class="pf-back" href="#/">‹ La Schickeria</a>
-      <p class="eyebrow">Gildefest Wildeshausen</p>
-      <h1 class="pf-title">Pfingsten</h1>
+      <img class="pf-wappen" src="./gildehausen-wappen.svg" alt="Wappen von Gildehausen" />
+      <h1 class="pf-title">Gildehausen</h1>
+      <p class="eyebrow">Das Gildefest-Stadtspiel</p>
       <p class="hint">Lauf durch die Innenstadt und trink so viele Biere wie möglich.</p>
 
       <div class="pf-preview">
@@ -419,7 +420,7 @@ function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullab
   return (
     <div class="pf-results">
       <div class="pf-results-card">
-        <p class="eyebrow">Bierkönig von Pfingsten</p>
+        <p class="eyebrow">Bierkönig von Gildehausen</p>
         <div class="pf-king">
           <Sprite look={king.look} dir={0} scale={5} drinking />
           <span class="pf-crown">👑</span>
