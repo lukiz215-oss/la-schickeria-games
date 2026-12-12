@@ -36,8 +36,8 @@
 .pf-clock.countdown { color: var(--gold); }
 .pf-code { background: rgba(0, 0, 0, 0.6); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; color: var(--gold); }
 .pf-hud-left { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 48px); left: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; }
-.pf-bladder { display: flex; gap: 3px; background: rgba(0, 0, 0, 0.55); border-radius: 999px; padding: 6px 9px; }
-.pf-bladder i { width: 9px; height: 12px; border-radius: 3px 3px 5px 5px; background: rgba(255, 255, 255, 0.18); }
+.pf-bladder { display: flex; gap: 2px; background: rgba(0, 0, 0, 0.55); border-radius: 999px; padding: 6px 9px; }
+.pf-bladder i { width: 7px; height: 12px; border-radius: 3px 3px 5px 5px; background: rgba(255, 255, 255, 0.18); }
 .pf-bladder i.full { background: #f2c94c; }
 .pf-fx { background: rgba(0, 0, 0, 0.6); border-radius: 999px; padding: 4px 10px; font-size: 14px; font-weight: 600; }
 .pf-board { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 48px); right: 10px; background: rgba(0, 0, 0, 0.55); border-radius: 14px; padding: 8px 12px; font-size: 13px; min-width: 120px; pointer-events: none; }

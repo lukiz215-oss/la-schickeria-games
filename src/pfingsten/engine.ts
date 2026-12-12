@@ -13,7 +13,7 @@ export const RULES = {
   nieteMs: 3000, // eine Niete austrinken (zählt nicht)
   kurzer: 2, // so viele Biere zählt ein Kurzer
   drinkSlow: 0.65, // Tempo beim Trinken
-  bladder: 5, // so viele Biere, dann muss man
+  bladder: 10, // so viele Biere, dann muss man
   peeMs: 4000,
   fischMs: 30000,
   fischBoost: 1.45,
