@@ -2,7 +2,7 @@
  * Pixel-Grafik für „Gildehausen“, komplett im Code gezeichnet (keine fremden Assets).
  * Stadt: 16 Pixel je Kachel. Innenräume: 32 Pixel je Kachel, also doppelt so fein.
  */
-import { BUILDINGS, type Building, type BuildingLook, hash, type GameMap, type ItemKind, walkableChar } from './map';
+import { BUILDINGS, type Building, type BuildingLook, doorDir, doorTiles, hash, type GameMap, type ItemKind, walkableChar } from './map';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -210,21 +210,43 @@ function parasol(ctx: Ctx, X: number, Y: number) {
 }
 
 function fountain(ctx: Ctx, X: number, Y: number) {
-  ctx.fillStyle = '#8f8a82';
+  // alte Marktpumpe: Sandsteinsäule mit zwei Steintrögen
+  for (const tx of [X + 1, X + 19]) {
+    R(ctx, tx, Y + 14, 12, 14, '#a39a88');
+    R(ctx, tx + 2, Y + 16, 8, 10, '#6f8a96');
+    R(ctx, tx + 2, Y + 16, 8, 2, '#8fb0bd');
+    R(ctx, tx, Y + 27, 12, 1, '#6e665a');
+  }
+  R(ctx, X + 12, Y + 4, 8, 24, '#c2b9a6');
+  R(ctx, X + 12, Y + 4, 2, 24, '#d6cebb');
+  R(ctx, X + 11, Y + 2, 10, 3, '#b0a794');
+  R(ctx, X + 14, Y - 1, 4, 3, '#a39a88');
+  R(ctx, X + 10, Y + 16, 3, 2, '#5a5048');
+  R(ctx, X + 19, Y + 16, 3, 2, '#5a5048');
+  R(ctx, X + 15, Y + 10, 2, 8, '#5a5048');
+  R(ctx, X + 12, Y + 28, 8, 2, 'rgba(0,0,0,0.25)');
+}
+
+/** Gildebaum: geschmückter Maibaum mit Kranz und bunten Bändern */
+function maypole(ctx: Ctx, X: number, Y: number) {
+  R(ctx, X + 6, Y + 12, 6, 3, 'rgba(0,0,0,0.25)');
+  R(ctx, X + 7, Y - 20, 3, 34, '#f4f1ea');
+  for (let k = -20; k < 14; k += 6) R(ctx, X + 7, Y + k, 3, 2, '#2f7a34');
+  ctx.fillStyle = '#2f5a2a';
   ctx.beginPath();
-  ctx.arc(X + 16, Y + 16, 15, 0, Math.PI * 2);
+  ctx.ellipse(X + 8.5, Y - 22, 7, 4, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#3f8fc4';
-  ctx.beginPath();
-  ctx.arc(X + 16, Y + 16, 12, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#6fb6e0';
-  ctx.beginPath();
-  ctx.arc(X + 13, Y + 13, 5, 0, Math.PI * 2);
-  ctx.fill();
-  R(ctx, X + 13, Y + 8, 6, 14, '#a6a097');
-  R(ctx, X + 14, Y + 4, 4, 6, '#bdb7ad');
-  R(ctx, X + 15, Y + 2, 2, 2, '#e6f6ff');
+  const cols = ['#e63946', '#ffd23f', '#4dabf7', '#f783ac', '#7ad37a', '#ffffff'];
+  cols.forEach((c, i) => R(ctx, X + 2 + i * 2, Y - 20, 1, 9 + (i % 3) * 2, c));
+}
+
+/** Fahnenmast mit Fahne */
+function flagpole(ctx: Ctx, X: number, Y: number, i: number) {
+  R(ctx, X + 7, Y + 12, 4, 2, 'rgba(0,0,0,0.25)');
+  R(ctx, X + 7, Y - 22, 2, 36, '#c9ced4');
+  const c = ['#c8102e', '#1d4f8f', '#ffd23f'][i % 3];
+  R(ctx, X + 9, Y - 21, 8, 5, c);
+  R(ctx, X + 9, Y - 16, 8, 1, shade(c, -0.3));
 }
 
 /* ---------- Besondere Gebäude ---------- */
@@ -331,6 +353,49 @@ export function buildingPreview(b: Building): HTMLCanvasElement {
   return c;
 }
 
+/** Gebäude, dessen Eingang zur Seite (Osten/Westen) zeigt: Dach von oben, Fassade als Streifen an der Seite. */
+function sideFacade(ctx: Ctx, b: (typeof BUILDINGS)[number], ox: number, X: number, Y: number, W: number, H: number, roof: (top: number, h: number, base: string) => void) {
+  const zorbas = b.style === 'zorbas';
+  const FW = 22;
+  const fx = ox > 0 ? X + W - FW : X;
+  // Dach mit First quer zur Fassade
+  roof(0, H, zorbas ? '#9a9a96' : '#3d4652');
+  const ridge = ox > 0 ? X + 4 : X + FW + 4;
+  R(ctx, ridge, Y + H / 2 - 1, W - FW - 8, 2, zorbas ? '#b8b8b4' : '#59636f');
+  if (!zorbas) for (let k = 10; k < H - 10; k += 22) R(ctx, ox > 0 ? X + 12 : X + W - 22, Y + k, 10, 8, '#2a3038'); // Gauben
+  // Fassade
+  R(ctx, fx, Y, FW, H, zorbas ? '#e3ecb5' : '#a5432e');
+  R(ctx, ox > 0 ? fx : fx + FW - 2, Y, 2, H, zorbas ? '#b9c48a' : '#6e2a1e');
+  if (!zorbas) for (let r = 2; r < H; r += 4) R(ctx, fx, Y + r, FW, 1, '#8e3826'); // Backstein
+  const doors = doorTiles(b).map((d) => d.y * 16);
+  const near = (y: number) => doors.some((dy) => y + 12 > dy - 4 && y < dy + 20);
+  // Fenster
+  for (let wy = Y + 6; wy < Y + H - 14; wy += 20) {
+    if (near(wy)) continue;
+    R(ctx, fx + 5, wy, 12, 14, '#f4f1ea');
+    R(ctx, fx + 6, wy + 1, 10, 12, zorbas ? '#5a7a8a' : '#4a3a2a');
+    R(ctx, fx + 6, wy + 1, 3, 4, zorbas ? '#9fc0d0' : '#ffcf6e');
+  }
+  // Markise bzw. Schild
+  const ax = ox > 0 ? fx + FW : fx - 8;
+  if (!zorbas) {
+    R(ctx, ox > 0 ? fx + 2 : fx + FW - 6, Y + 4, 4, H - 8, '#1e4a39');
+    R(ctx, ox > 0 ? fx + 2 : fx + FW - 6, Y + 4, 4, 2, '#d4a73a');
+    R(ctx, ax, Y + 10, 8, H - 20, '#7a1e1e');
+    for (let k = Y + 10; k < Y + H - 10; k += 6) R(ctx, ax, k, 8, 3, '#9a2a2a');
+  } else {
+    R(ctx, ax, doors[0] - 22, 8, 16, '#ffffff');
+    R(ctx, ax + 1, doors[0] - 21, 6, 14, '#2563a8');
+    R(ctx, ax + 3, doors[0] - 19, 2, 10, '#ffffff');
+  }
+  // Eingänge
+  for (const dy of doors) {
+    R(ctx, fx + 3, dy, FW - 6, 16, zorbas ? '#1d4f8f' : '#3a2416');
+    R(ctx, fx + 5, dy + 2, FW - 10, 12, zorbas ? '#2a2a2a' : '#ffcf6e');
+    if (zorbas) for (let k = 0; k < 3; k++) R(ctx, ox > 0 ? fx + FW + k * 3 : fx - 3 - k * 3, dy - 2, 3, 20, shade('#b0aaa0', -k * 0.08)); // Stufen
+  }
+}
+
 function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
   const X = b.x * 16;
   const Y = b.y * 16;
@@ -346,6 +411,11 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
   };
   if (b.look) {
     drawLook(ctx, b, b.look, X, Y, W, H, door);
+    return;
+  }
+  const dd = b.door ? doorDir(b, b.door) : null;
+  if (dd && dd.ox !== 0 && (b.style === 'brasserie' || b.style === 'zorbas')) {
+    sideFacade(ctx, b, dd.ox, X, Y, W, H, roof);
     return;
   }
   switch (b.style) {
@@ -481,12 +551,23 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
         ctx.fill();
       }
       for (let k = 6; k < W; k += 24) R(ctx, X + k, fy + 8, 1, 12, '#c9ced4');
-      if (door) {
-        R(ctx, door.X - 8, door.Y - 2, 32, 18, '#3a2a1a');
-        R(ctx, door.X - 6, door.Y, 28, 16, '#ffcf6e');
-        R(ctx, door.X - 6, door.Y, 28, 3, '#ffe7ad');
-        R(ctx, door.X - 10, door.Y - 4, 4, 20, '#f7f7f5');
-        R(ctx, door.X + 22, door.Y - 4, 4, 20, '#f7f7f5');
+      // breite Eingänge: zusammenhängende Türkacheln je Gruppe
+      const tiles = doorTiles(b).sort((p, q) => p.y - q.y || p.x - q.x);
+      const groups: { x: number; y: number; n: number }[] = [];
+      for (const t of tiles) {
+        const g = groups[groups.length - 1];
+        if (g && g.y === t.y && g.x + g.n === t.x) g.n++;
+        else groups.push({ x: t.x, y: t.y, n: 1 });
+      }
+      for (const g of groups) {
+        const gx = g.x * 16;
+        const gy = g.y * 16;
+        const gw = g.n * 16;
+        R(ctx, gx - 2, gy, gw + 4, 16, '#3a2a1a');
+        R(ctx, gx, gy + (g.y === b.y ? 0 : 2), gw, 14, '#ffcf6e');
+        R(ctx, gx, gy + (g.y === b.y ? 11 : 2), gw, 3, '#ffe7ad');
+        R(ctx, gx - 4, gy, 3, 16, '#f7f7f5');
+        R(ctx, gx + gw + 1, gy, 3, 16, '#f7f7f5');
       }
       break;
     }
@@ -508,6 +589,27 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
         R(ctx, door.X + 3, door.Y + 2, 10, 14, '#3a2416');
         R(ctx, door.X + 4, door.Y + 3, 8, 5, '#ffd98a');
       }
+      break;
+    }
+    case 'neuesrathaus': {
+      // Neues Rathaus: dunkler Klinker, hoher Spitzgiebel, Glas-Treppenhaus
+      roof(0, H - 34, '#6a3a30');
+      R(ctx, X + W / 2 - 1, Y, 2, H - 34, '#8a4a3c');
+      const fy = Y + H - 34;
+      R(ctx, X, fy, W, 34, '#7a3e32');
+      for (let r = fy; r < fy + 34; r += 4) R(ctx, X, r, W, 1, '#6a342a');
+      R(ctx, X, fy, W, 2, '#4a241c');
+      // Glasband
+      R(ctx, X + 16, fy + 4, 18, 28, '#b8d4e4');
+      for (let k = fy + 4; k < fy + 32; k += 6) R(ctx, X + 16, k, 18, 1, '#5a6a74');
+      R(ctx, X + 24, fy + 4, 1, 28, '#5a6a74');
+      for (let wx = X + 44; wx < X + W - 12; wx += 18) {
+        R(ctx, wx, fy + 6, 8, 12, '#2a3a44');
+        R(ctx, wx + 1, fy + 7, 3, 3, '#7fa3bf');
+      }
+      R(ctx, X + W - 40, fy + 22, 28, 12, '#2a2a2a');
+      R(ctx, X + W - 38, fy + 23, 24, 11, '#c9dde8');
+      R(ctx, X + W - 27, fy + 23, 2, 11, '#2a2a2a');
       break;
     }
     case 'kino': {
@@ -564,7 +666,7 @@ export function paintStadt(map: GameMap): HTMLCanvasElement {
       }
       // Untergrund: Bäume, Tische und Brunnen stehen auf dem Belag der Umgebung
       let ground = ch;
-      if ('TXU'.includes(ch)) {
+      if ('TXUMJ'.includes(ch)) {
         const around = [t[y][x - 1], t[y][x + 1], t[y - 1]?.[x], t[y + 1]?.[x]].find((v) => v && walkableChar(v) && v !== 'D');
         ground = around ?? 'g';
       }
@@ -579,6 +681,8 @@ export function paintStadt(map: GameMap): HTMLCanvasElement {
       const Y = y * T;
       if (ch === 'T') treeTile(ctx, X, Y, hash(x, y, 5));
       else if (ch === 'X') parasol(ctx, X, Y);
+      else if (ch === 'M') maypole(ctx, X, Y);
+      else if (ch === 'J') flagpole(ctx, X, Y, x);
       else if (ch === 'K') dixi(ctx, X, Y);
       else if (ch === 'C') carTile(ctx, X, Y, hash(x, y, 23));
       else if (ch === 'U' && t[y - 1]?.[x] !== 'U' && t[y][x - 1] !== 'U') fountain(ctx, X, Y);
@@ -608,7 +712,8 @@ const STYLES: Record<string, Style> = {
   brasserie: { floor: '#7a4a28', floor2: '#6a3e20', wall: '#efe3c8', wallTop: '#3a2416', counter: '#9a5b2e', counterTop: '#c98a4b', table: '#5a3418' },
   zorbas: { floor: '#e9e4d8', floor2: '#d9d2c2', wall: '#f7f5ef', wallTop: '#1d4f8f', counter: '#f4f1ea', counterTop: '#2563a8', table: '#f4f1ea' },
   ratskeller: { floor: '#8e8174', floor2: '#7f7366', wall: '#a1412d', wallTop: '#4a1d16', counter: '#4a2a18', counterTop: '#7a4a28', table: '#5a3418' },
-  zelt: { floor: '#b48a55', floor2: '#a47a47', wall: '#f7f7f5', wallTop: '#c9ced4', counter: '#8a5a32', counterTop: '#c99a5a', table: '#d9b77a' },
+  saal: { floor: '#a8794a', floor2: '#946a40', wall: '#f2efe8', wallTop: '#3a2a1e', counter: '#5a3418', counterTop: '#8a5a32', table: '#ffffff' },
+  zelt: { floor: '#8d8f91', floor2: '#818385', wall: '#f7f7f5', wallTop: '#c9ced4', counter: '#b3262d', counterTop: '#9a6a3a', table: '#f4f4f2' },
 };
 
 function stainedGlass(ctx: Ctx, X: number, Y: number, x: number) {
@@ -642,6 +747,14 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
       for (let k = 0; k < 6; k++) R(ctx, X + Math.floor(n(k) * 31), Y + Math.floor(n(k + 6) * 31), 2, 1, shade(s.floor, 0.1));
       return;
     }
+    if (map.style === 'zelt') {
+      // grauer Hallenboden aus Platten
+      R(ctx, X, Y, 32, 32, s.floor);
+      R(ctx, X, Y + 31, 32, 1, s.floor2);
+      R(ctx, X + 31, Y, 1, 32, s.floor2);
+      for (let k = 0; k < 5; k++) R(ctx, X + Math.floor(n(k) * 30), Y + Math.floor(n(k + 5) * 30), 2, 1, shade(s.floor, 0.08));
+      return;
+    }
     // Holzdielen
     R(ctx, X, Y, 32, 32, s.floor);
     for (let k = 0; k < 4; k++) {
@@ -655,9 +768,10 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
     case '#': {
       if (map.style === 'brasserie' && y === 0) stainedGlass(ctx, X, Y, x);
       else if (map.style === 'zelt') {
-        R(ctx, X, Y, 32, 32, '#e7eaee');
+        R(ctx, X, Y, 32, 32, '#eef0f2');
         R(ctx, X, Y, 32, 3, '#ffffff');
-        R(ctx, X + 15, Y, 2, 32, '#c9ced4');
+        R(ctx, X + 15, Y, 2, 32, '#d3d8dd');
+        R(ctx, X, Y + 30, 32, 2, '#c9ced4');
       } else {
         R(ctx, X, Y, 32, 32, s.wallTop);
         R(ctx, X, Y, 32, 2, shade(s.wallTop, 0.2));
@@ -676,15 +790,44 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
           for (let k = (r / 6) % 2 ? 0 : 6; k < 32; k += 12) R(ctx, X + k, Y + r, 1, 5, '#7e2f21');
         }
       } else if (map.style === 'zelt') {
+        // weiße Zeltplane mit rot-weißen Stoffbögen und Lichterkette
         R(ctx, X, Y, 32, 32, '#f7f7f5');
-        R(ctx, X + 15, Y, 2, 32, '#dfe3e7');
-        for (let k = 0; k < 32; k += 8) {
-          ctx.fillStyle = (x * 4 + k / 8) % 2 ? '#1d6f42' : '#f4f1ea';
+        R(ctx, X + 15, Y, 2, 32, '#e3e6ea');
+        for (const [col, dy] of [['#c8102e', 0], ['#ffffff', 5], ['#c8102e', 9]] as const) {
+          ctx.fillStyle = col;
           ctx.beginPath();
-          ctx.moveTo(X + k, Y);
-          ctx.lineTo(X + k + 8, Y);
-          ctx.lineTo(X + k + 4, Y + 8);
+          ctx.moveTo(X, Y + 2 + dy);
+          ctx.quadraticCurveTo(X + 16, Y + 22 + dy, X + 32, Y + 2 + dy);
+          ctx.lineTo(X + 32, Y + 6 + dy);
+          ctx.quadraticCurveTo(X + 16, Y + 26 + dy - 4, X, Y + 6 + dy);
           ctx.fill();
+        }
+        R(ctx, X, Y, 2, 10, '#c8102e');
+        R(ctx, X + 30, Y, 2, 10, '#c8102e');
+        for (let k = 3; k < 32; k += 7) {
+          R(ctx, X + k, Y + 3 + Math.round(Math.sin(k / 5) * 2), 2, 2, '#ffe9a8');
+        }
+      } else if (map.style === 'saal') {
+        // weiße Wand mit Rundbogenfenstern und Laternen
+        R(ctx, X, Y, 32, 32, s.wall);
+        R(ctx, X, Y, 32, 4, '#4a3426');
+        if (x % 3 === 1) {
+          R(ctx, X + 8, Y + 10, 16, 20, '#7a5a3a');
+          ctx.fillStyle = '#7a5a3a';
+          ctx.beginPath();
+          ctx.arc(X + 16, Y + 10, 8, Math.PI, 0);
+          ctx.fill();
+          R(ctx, X + 10, Y + 10, 12, 18, '#cfe3ef');
+          ctx.fillStyle = '#cfe3ef';
+          ctx.beginPath();
+          ctx.arc(X + 16, Y + 10, 6, Math.PI, 0);
+          ctx.fill();
+          R(ctx, X + 15, Y + 4, 2, 24, '#7a5a3a');
+          R(ctx, X + 10, Y + 18, 12, 1, '#7a5a3a');
+        } else if (x % 3 === 2) {
+          R(ctx, X + 14, Y + 4, 4, 6, '#2a2a2a');
+          R(ctx, X + 12, Y + 10, 8, 8, '#ffe8a8');
+          R(ctx, X + 12, Y + 10, 8, 1, '#2a2a2a');
         }
       } else if (map.style === 'zorbas') {
         R(ctx, X, Y, 32, 32, s.wall);
@@ -739,6 +882,12 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
       R(ctx, X, Y, 32, 32, 'rgba(0,0,0,0.18)');
       break;
     case 'E':
+      if (map.style === 'zelt') {
+        // offener Zelteingang: Tageslicht fällt herein
+        R(ctx, X, Y, 32, 32, 'rgba(255,236,170,0.35)');
+        R(ctx, X, y <= 1 ? Y : Y + 28, 32, 4, 'rgba(255,236,170,0.5)');
+        break;
+      }
       R(ctx, X + 2, Y + 8, 28, 20, '#5a2a1a');
       R(ctx, X + 4, Y + 10, 24, 16, '#8a3a22');
       R(ctx, X, Y + 28, 32, 4, '#2a1a12');
@@ -747,15 +896,61 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
       R(ctx, X, Y + 6, 32, 26, s.counter);
       R(ctx, X, Y, 32, 8, s.counterTop);
       R(ctx, X, Y + 1, 32, 1, shade(s.counterTop, 0.3));
+      if (map.style === 'brasserie') {
+        // ovale Theke: polierte Holzplatte, Messingstange zur Gästeseite, runde Ecken
+        floor();
+        const open = (dx: number, dy: number) => walkableChar(map.tiles[y + dy]?.[x + dx]);
+        const up = open(0, -1), dn = open(0, 1), lf = open(-1, 0), rt = open(1, 0);
+        const rr = (a: boolean, b: boolean) => (a && b ? 14 : 0);
+        ctx.fillStyle = '#5a2e16';
+        ctx.beginPath();
+        ctx.roundRect(X, Y, 32, 32, [rr(up, lf), rr(up, rt), rr(dn, rt), rr(dn, lf)]);
+        ctx.fill();
+        ctx.fillStyle = '#8a4a22';
+        ctx.beginPath();
+        ctx.roundRect(X + (lf ? 3 : 0), Y + (up ? 3 : 0), 32 - (lf ? 3 : 0) - (rt ? 3 : 0), 32 - (up ? 3 : 0) - (dn ? 3 : 0), [rr(up, lf), rr(up, rt), rr(dn, rt), rr(dn, lf)]);
+        ctx.fill();
+        R(ctx, X + 6, Y + 6, 10, 2, 'rgba(255,220,170,0.35)');
+        ctx.strokeStyle = '#e9c46a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(X + 1, Y + 1, 30, 30, [rr(up, lf), rr(up, rt), rr(dn, rt), rr(dn, lf)]);
+        ctx.stroke();
+        // innen wieder Theke ohne Stange
+        if (!up) R(ctx, X + 2, Y, 28, 3, '#8a4a22');
+        if (!dn) R(ctx, X + 2, Y + 29, 28, 3, '#8a4a22');
+        if (!lf) R(ctx, X, Y + 2, 3, 28, '#8a4a22');
+        if (!rt) R(ctx, X + 29, Y + 2, 3, 28, '#8a4a22');
+        if ((x + y) % 2 === 0) {
+          R(ctx, X + 13, Y + 12, 6, 8, '#c0c4c8');
+          R(ctx, X + 14, Y + 10, 4, 3, '#e6e8ea');
+        }
+        break;
+      }
       if (map.style === 'zelt') {
-        // senkrechter Tresen im Zelt
-        R(ctx, X, Y, 32, 32, s.counter);
-        R(ctx, X + 2, Y, 22, 32, s.counterTop);
-        R(ctx, X + 4, Y, 1, 32, shade(s.counterTop, 0.3));
-        R(ctx, X + 26, Y, 2, 32, '#d4a73a');
-        if (y % 2) {
-          R(ctx, X + 20, Y + 8, 6, 3, '#c0c0c0');
-          R(ctx, X + 22, Y + 4, 2, 6, '#e0e0e0');
+        // Holztheke mit roter Front
+        const row = map.tiles[y][x - 1] === 'B' || map.tiles[y][x + 1] === 'B';
+        if (row) {
+          const front = map.tiles[y + 1]?.[x] === '.' || map.tiles[y + 1]?.[x] === 'o';
+          R(ctx, X, Y, 32, 32, s.counterTop);
+          R(ctx, X, Y + 1, 32, 1, shade(s.counterTop, 0.3));
+          R(ctx, X, front ? Y + 12 : Y, 32, 20, s.counter);
+          R(ctx, X, front ? Y + 12 : Y, 32, 2, shade(s.counter, 0.25));
+          for (let k = 3; k < 32; k += 8) R(ctx, X + k, (front ? Y + 16 : Y + 4), 5, 12, shade(s.counter, -0.18));
+          if (x % 2) {
+            R(ctx, X + 12, Y + (front ? 2 : 22), 6, 3, '#c0c4c8');
+            R(ctx, X + 14, Y + (front ? 0 : 20), 2, 5, '#e6e8ea');
+          }
+        } else {
+          const right = map.tiles[y][x + 1] === '.' || map.tiles[y][x + 1] === 'o';
+          R(ctx, X, Y, 32, 32, s.counterTop);
+          R(ctx, right ? X + 14 : X, Y, 18, 32, s.counter);
+          R(ctx, right ? X + 14 : X + 16, Y, 2, 32, shade(s.counter, 0.25));
+          for (let k = 3; k < 32; k += 8) R(ctx, right ? X + 20 : X + 4, Y + k, 8, 5, shade(s.counter, -0.18));
+          if (y % 2) {
+            R(ctx, right ? X + 4 : X + 22, Y + 12, 6, 3, '#c0c4c8');
+            R(ctx, right ? X + 6 : X + 24, Y + 8, 2, 6, '#e6e8ea');
+          }
         }
         break;
       }
@@ -770,6 +965,22 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
       break;
     }
     case 'T': {
+      if (map.style === 'saal') {
+        // lange Festtafel mit weißer Decke, Servietten und Blumen
+        R(ctx, X, Y + 3, 32, 26, '#ffffff');
+        R(ctx, X, Y + 27, 32, 2, '#d9dde2');
+        R(ctx, X, Y + 3, 32, 1, '#e9ecef');
+        R(ctx, X + 4, Y + 6, 6, 6, x % 2 ? '#c8102e' : '#1d4f8f');
+        R(ctx, X + 20, Y + 18, 6, 6, x % 2 ? '#1d4f8f' : '#c8102e');
+        R(ctx, X + 13, Y + 8, 3, 3, '#c0c4c8');
+        R(ctx, X + 6, Y + 20, 3, 3, '#c0c4c8');
+        if (x % 4 === 0) {
+          R(ctx, X + 22, Y + 8, 6, 6, '#e63946');
+          R(ctx, X + 24, Y + 6, 3, 3, '#ffd23f');
+          R(ctx, X + 23, Y + 13, 4, 2, '#2f7a34');
+        }
+        break;
+      }
       if (map.style === 'zelt' || map.style === 'ratskeller') {
         // lange Biertische
         R(ctx, X, Y + 4, 32, 24, s.table);
@@ -823,9 +1034,47 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
       R(ctx, X, Y, 32, 32, '#3a2a1e');
       for (let k = 0; k < 32; k += 8) R(ctx, X, Y + k, 32, 1, '#2a1e14');
       const below = map.tiles[y + 1]?.[x];
-      if (below !== 'Q') {
+      const above = map.tiles[y - 1]?.[x];
+      const lamp = ['#ff5a5a', '#ffd23f', '#4dabf7', '#7ad37a'][x % 4];
+      if (above && above !== '#' && walkableChar(above)) {
+        // Bühne unten: Vorderkante oben
+        R(ctx, X, Y, 32, 6, '#1a120c');
+        R(ctx, X + 4, Y + 2, 4, 3, lamp);
+        R(ctx, X + 20, Y + 2, 4, 3, lamp);
+      } else if (below && below !== '#' && walkableChar(below)) {
         R(ctx, X, Y + 26, 32, 6, '#1a120c');
-        R(ctx, X + 4, Y + 27, 4, 3, ['#ff5a5a', '#ffd23f', '#4dabf7', '#7ad37a'][x % 4]);
+        R(ctx, X + 4, Y + 27, 4, 3, lamp);
+      }
+      break;
+    }
+    case 'S': {
+      // LED-Wand hinten auf der Bühne
+      R(ctx, X, Y, 32, 32, '#111418');
+      R(ctx, X + 1, Y + 4, 30, 24, '#1d2a4a');
+      const hue = ['#4dabf7', '#7048e8', '#e64980', '#fab005'];
+      for (let gy = 0; gy < 3; gy++)
+        for (let gx = 0; gx < 4; gx++) R(ctx, X + 3 + gx * 7, Y + 6 + gy * 7, 6, 6, shade(hue[(x + gy) % 4], -0.2 + 0.4 * hash(x * 4 + gx, gy, 61)));
+      R(ctx, X, Y + 28, 32, 4, '#2a2e34');
+      break;
+    }
+    case 'o': {
+      // Stehtisch mit weißer Husse
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(X + 17, Y + 20, 12, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e9ecef';
+      ctx.beginPath();
+      ctx.arc(X + 16, Y + 15, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(X + 16, Y + 14, 8, 0, Math.PI * 2);
+      ctx.fill();
+      R(ctx, X + 15, Y + 12, 2, 2, '#ced4da');
+      if (hash(x, y, 59) > 0.4) {
+        R(ctx, X + 11, Y + 8, 5, 7, '#f2c14e');
+        R(ctx, X + 11, Y + 7, 5, 2, '#fffaf0');
       }
       break;
     }
@@ -842,7 +1091,77 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
       ctx.stroke();
       R(ctx, X + 15, Y + 15, 3, 3, '#c0c0c0');
       break;
+    case 'L': {
+      // Treppe: Stufen mit Pfeil
+      R(ctx, X, Y, 32, 32, '#6b5a4a');
+      for (let k = 0; k < 32; k += 6) {
+        R(ctx, X, Y + k, 32, 4, '#8a7864');
+        R(ctx, X, Y + k + 4, 32, 2, '#3a2e24');
+      }
+      R(ctx, X, Y, 2, 32, '#3a2e24');
+      R(ctx, X + 30, Y, 2, 32, '#3a2e24');
+      if (map.tiles[y][x + 1] !== 'L') {
+        ctx.fillStyle = '#ffd23f';
+        ctx.beginPath();
+        const up = map.id === 'ratskeller';
+        ctx.moveTo(X + 16, Y + (up ? 6 : 26));
+        ctx.lineTo(X + 8, Y + 16);
+        ctx.lineTo(X + 24, Y + 16);
+        ctx.fill();
+        R(ctx, X + 13, Y + (up ? 16 : 8), 6, 8, '#ffd23f');
+      }
+      break;
+    }
+    case 'p': {
+      // Podest: etwas erhöht, dunkleres Holz mit Stufenkante
+      R(ctx, X, Y, 32, 32, shade(s.floor, -0.12));
+      for (let k = 0; k < 4; k++) R(ctx, X, Y + k * 8 + 7, 32, 1, shade(s.floor2, -0.15));
+      const lo = (dx: number, dy: number) => {
+        const c = map.tiles[y + dy]?.[x + dx];
+        return c !== undefined && c !== 'p' && c !== '#' && c !== 'w' && c !== 'c' && c !== 'T' && c !== 'P';
+      };
+      if (lo(0, 1)) R(ctx, X, Y + 27, 32, 5, '#3a2010');
+      if (lo(1, 0)) R(ctx, X + 27, Y, 5, 32, '#3a2010');
+      if (lo(0, -1)) R(ctx, X, Y, 32, 2, '#d4a73a');
+      if (lo(-1, 0)) R(ctx, X, Y, 2, 32, '#d4a73a');
+      break;
+    }
     case 'V':
+      if (map.style === 'brasserie') {
+        // Zapfsäule mit runder Gläserablage unter der Glaskuppel
+        R(ctx, X, Y, 32, 32, 'rgba(0,0,0,0.18)');
+        ctx.fillStyle = '#d4a73a';
+        ctx.beginPath();
+        ctx.arc(x % 2 ? X + 32 : X, Y + 16, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#c0c4c8';
+        ctx.beginPath();
+        ctx.arc(x % 2 ? X + 32 : X, Y + 16, 10, 0, Math.PI * 2);
+        ctx.fill();
+        for (let k = 0; k < 4; k++) R(ctx, X + 6 + k * 6, Y + 6 + (k % 2) * 16, 3, 4, '#e8f4ff');
+        break;
+      }
+      if (map.style === 'zelt') {
+        // Alu-Traversenturm mit Scheinwerfern
+        R(ctx, X + 8, Y + 8, 16, 16, '#9aa1a8');
+        R(ctx, X + 10, Y + 10, 12, 12, '#5b636b');
+        ctx.strokeStyle = '#d0d5da';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(X + 10, Y + 10);
+        ctx.lineTo(X + 22, Y + 22);
+        ctx.moveTo(X + 22, Y + 10);
+        ctx.lineTo(X + 10, Y + 22);
+        ctx.stroke();
+        for (const [lx, ly] of [[8, 8], [21, 8], [8, 21], [21, 21]]) {
+          R(ctx, X + lx, Y + ly, 3, 3, '#e6e8ea');
+        }
+        R(ctx, X + 4, Y + 4, 5, 5, '#2a2e34');
+        R(ctx, X + 5, Y + 5, 3, 3, '#ffe066');
+        R(ctx, X + 23, Y + 23, 5, 5, '#2a2e34');
+        R(ctx, X + 24, Y + 24, 3, 3, '#a5d8ff');
+        break;
+      }
       R(ctx, X + 4, Y + 4, 24, 28, '#8a3626');
       R(ctx, X + 4, Y + 4, 24, 3, '#b5583a');
       for (let r = 8; r < 32; r += 6) R(ctx, X + 4, Y + r, 24, 1, '#6e2a1e');
@@ -854,12 +1173,17 @@ export function paintInterior(map: GameMap): HTMLCanvasElement {
   const [c, ctx] = canvas(map.w * 32, map.h * 32);
   const s = { ...STYLES[map.style], ...map.colors };
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) interiorTile(ctx, map, s, map.tiles[y][x], x, y);
-  // Ausgang in der Wand unten
-  const ey = map.h - 1;
-  for (let x = 0; x < map.w; x++)
-    if (map.tiles[ey - 1][x] === 'E') {
-      R(ctx, x * 32, ey * 32, 32, 32, '#1a120c');
-      R(ctx, x * 32 + 2, ey * 32, 28, 6, '#ffcf6e');
+  // Ausgänge: Öffnung in der angrenzenden Außenwand
+  for (let y = 0; y < map.h; y++)
+    for (let x = 0; x < map.w; x++) {
+      if (map.tiles[y][x] !== 'E') continue;
+      if (y === map.h - 2 || map.tiles[y + 1]?.[x] === '#') {
+        R(ctx, x * 32, (y + 1) * 32, 32, 32, '#1a120c');
+        R(ctx, x * 32 + 2, (y + 1) * 32, 32 - 4, 6, '#ffcf6e');
+      } else if (y === 1 || map.tiles[y - 1]?.[x] === '#') {
+        R(ctx, x * 32, (y - 1) * 32, 32, 32, '#1a120c');
+        R(ctx, x * 32 + 2, y * 32 - 6, 32 - 4, 6, '#ffcf6e');
+      }
     }
   return c;
 }

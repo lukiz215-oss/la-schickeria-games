@@ -23,8 +23,8 @@ function insideNpcs(map: MapId, t: number): { kind: NpcKind; x: number; y: numbe
   const fr = Math.floor(t / 180) % 2 ? 1 : 2;
   switch (map) {
     case 'brasserie': {
-      const p = pace(1.5, 11.5, 0.9);
-      return [{ kind: 'wirt', x: p.v, y: 2.75, dir: p.d, frame: fr }];
+      const p = pace(10.5, 13.5, 0.6);
+      return [{ kind: 'wirt', x: p.v, y: 7.9, dir: p.d, frame: fr }];
     }
     case 'zorbas':
       return [{ kind: 'koch', x: 3.5, y: 2.75, dir: 0, frame: 0 }];
@@ -33,13 +33,15 @@ function insideNpcs(map: MapId, t: number): { kind: NpcKind; x: number; y: numbe
       return [{ kind: 'wirt', x: p.v, y: 2.75, dir: p.d, frame: fr }];
     }
     case 'zelt': {
-      const p = pace(3.5, 12.5, 1.2);
+      const p = pace(11.5, 20.5, 1.1);
+      const q = pace(6.5, 11.5, 0.8);
       const bounce = Math.floor(t / 300) % 2;
       return [
-        { kind: 'wirt', x: 27, y: p.v, dir: p.d === 2 ? 0 : 3, frame: fr },
-        { kind: 'band', x: 12.5, y: 3.4, dir: 0, frame: bounce ? 1 : 0 },
-        { kind: 'band', x: 15, y: 3.2, dir: 0, frame: bounce ? 0 : 2 },
-        { kind: 'band', x: 17.5, y: 3.4, dir: 0, frame: bounce ? 2 : 0 },
+        { kind: 'wirt', x: p.v, y: 2.75, dir: p.d, frame: fr },
+        { kind: 'wirt', x: 29.5, y: q.v, dir: q.d === 2 ? 0 : 3, frame: fr },
+        { kind: 'band', x: 13, y: 18.2, dir: 3, frame: bounce ? 1 : 0 },
+        { kind: 'band', x: 15.5, y: 18, dir: 3, frame: bounce ? 0 : 2 },
+        { kind: 'band', x: 18, y: 18.2, dir: 3, frame: bounce ? 2 : 0 },
       ];
     }
     default: {

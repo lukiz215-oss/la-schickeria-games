@@ -3,7 +3,7 @@
  * Alle Zahlen zum Feintunen stehen oben in RULES.
  */
 import type { Look } from './art';
-import { bfs, DOORS, type ItemKind, MAPS, NIETEN, type MapId, PATROL_LEN, patrolAt, pathTo, SLOTS, type Slot, tileAt, walkable } from './map';
+import { bfs, DOORS, exitDoor, interiorSpawn, type ItemKind, MAPS, nearestExit, NIETEN, type MapId, PATROL_LEN, patrolAt, pathTo, SLOTS, type Slot, STAIRS, stairSpawn, tileAt, walkable } from './map';
 import type { GameEvent, LocalNet, Net, RemotePlayer } from './net';
 
 export const RULES = {
@@ -301,14 +301,17 @@ export class Game {
     if (len > 0.15 || leads) return input;
     // Der andere ist drinnen oder draußen: durch die passende Tür hinterher
     const map = MAPS[a.map];
+    const via = (to: string) => (STAIRS[to] && !DOORS.some((d) => d.to === to) ? STAIRS[to] : to);
     if (a.map === 'stadt') {
-      const door = DOORS.find((d) => d.to === p.map);
+      const door = DOORS.find((d) => d.to === via(p.map));
       if (door) return this.walkTo(a, door.x, door.y);
+    } else if (STAIRS[a.map] === p.map) {
+      let st: { x: number; y: number } | null = null;
+      map.tiles.forEach((r, y) => r.forEach((c, x) => c === 'L' && !st && (st = { x, y })));
+      if (st) return this.walkTo(a, (st as { x: number }).x, (st as { y: number }).y);
     } else {
-      for (let y = map.h - 1; y >= 0; y--) {
-        const x = map.tiles[y].indexOf('E');
-        if (x >= 0) return this.walkTo(a, x, y);
-      }
+      const e = nearestExit(map, a.x, a.y);
+      if (e) return this.walkTo(a, e.x, e.y);
     }
     return { x: 0, y: 0 };
   }
@@ -446,20 +449,29 @@ export class Game {
         const d = DOORS[di];
         if (d) {
           a.entry = di;
-          const inner = MAPS[d.to];
+          const sp = interiorSpawn(d);
           a.map = d.to;
-          a.x = inner.spawn.x;
-          a.y = inner.spawn.y;
-          a.dir = 3;
+          a.x = sp.x;
+          a.y = sp.y;
+          a.dir = sp.y < MAPS[d.to].h / 2 ? 0 : 3;
           a.doorCooldown = 400;
           if (a.bot) a.bot.path = [];
         }
+      } else if (a.map !== 'stadt' && t === 'L' && STAIRS[a.map]) {
+        const to = STAIRS[a.map];
+        const sp = stairSpawn(to);
+        a.map = to;
+        a.x = sp.x;
+        a.y = sp.y;
+        a.dir = 3;
+        a.doorCooldown = 600;
+        if (a.bot) a.bot.path = [];
       } else if (a.map !== 'stadt' && t === 'E') {
-        const d = DOORS[a.entry]?.to === a.map ? DOORS[a.entry] : DOORS.find((d) => d.to === a.map) ?? { x: Math.floor(MAPS.stadt.spawn.x), y: Math.floor(MAPS.stadt.spawn.y), out: 1 as const };
+        const d = exitDoor(a.map, a.x, a.y) ?? { x: Math.floor(MAPS.stadt.spawn.x), y: Math.floor(MAPS.stadt.spawn.y), ox: 0, oy: 1 };
         a.map = 'stadt';
-        a.x = d.x + 0.5;
-        a.y = d.y + 0.5 + d.out * 1.1;
-        a.dir = d.out > 0 ? 0 : 3;
+        a.x = d.x + 0.5 + d.ox * 1.1;
+        a.y = d.y + 0.5 + d.oy * 1.1;
+        a.dir = d.ox < 0 ? 1 : d.ox > 0 ? 2 : d.oy > 0 ? 0 : 3;
         a.doorCooldown = 400;
         if (a.bot) a.bot.path = [];
       }
@@ -627,8 +639,7 @@ export class Game {
         const door = DOORS.find((x) => x.to === to);
         return door ? { x: door.x, y: door.y } : { x: -1, y: -1 };
       }
-      const ey = map.h - 2;
-      return { x: map.tiles[ey].indexOf('E'), y: ey };
+      return nearestExit(map, b.x, b.y) ?? { x: -1, y: -1 };
     };
     if (b.bladder >= RULES.bladder) {
       for (const w of map.wc) {

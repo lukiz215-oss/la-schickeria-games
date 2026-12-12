@@ -10,8 +10,8 @@ import defaultStadt from './stadt.json';
 /** 'stadt', ein fester Innenraum oder die ID eines eigenen Innenraums aus der Kartendatei */
 export type MapId = string;
 /** Fest eingebaute Innenräume; eigene Innenräume nutzen einen davon als Grafikstil */
-export type BaseInterior = 'brasserie' | 'zorbas' | 'ratskeller' | 'zelt';
-export const BASE_INTERIORS: BaseInterior[] = ['brasserie', 'zorbas', 'ratskeller', 'zelt'];
+export type BaseInterior = 'brasserie' | 'zorbas' | 'ratskeller' | 'saal' | 'zelt';
+export const BASE_INTERIORS: BaseInterior[] = ['brasserie', 'zorbas', 'ratskeller', 'saal', 'zelt'];
 
 export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'runde' | 'wasser' | 'cola' | 'fanta';
 
@@ -36,19 +36,24 @@ export interface Door {
   x: number;
   y: number;
   to: MapId;
-  /** Richtung, in die man die Stadt beim Verlassen betritt (1 = nach unten/Süden, -1 = nach oben/Norden) */
-  out: 1 | -1;
+  /** Richtung, in die man die Stadt beim Verlassen betritt (oy 1 = Süden, -1 = Norden, ox ±1 = Osten/Westen) */
+  ox: number;
+  oy: number;
+  /** Index des Gebäudes in BUILDINGS */
+  b: number;
 }
 
 export interface Building {
   id: string;
   name: string;
-  style: 'brasserie' | 'zorbas' | 'rathaus' | 'zelt' | 'kino' | 'fischbude' | 'lokal';
+  style: 'brasserie' | 'zorbas' | 'rathaus' | 'neuesrathaus' | 'zelt' | 'kino' | 'fischbude' | 'lokal';
   x: number;
   y: number;
   w: number;
   h: number;
   door?: { x: number; y: number };
+  /** weitere Tür-Kacheln (breite Eingänge, mehrere Seiten); führen in denselben Innenraum */
+  doors?: { x: number; y: number }[];
   /** Innenraum hinter der Tür */
   interior?: MapId;
   /** Eigenes Aussehen, im Editor aus Fotos entworfen; ersetzt dann die Stilvorlage */
@@ -97,7 +102,7 @@ export interface GameMap {
 /* ------------------------------------------------------------------ */
 
 /** Begehbare Kacheln (Stadt + Innen). Alles andere blockiert. */
-const WALK = new Set([',', '#', 'm', 'a', 'g', 'D', '.', 'b', 'c', 'E']);
+const WALK = new Set([',', '#', 'm', 'a', 'g', 'D', '.', 'b', 'c', 'E', 'p', 'L']);
 export const walkableChar = (c: string | undefined) => !!c && WALK.has(c);
 
 /* ------------------------------------------------------------------ */
@@ -150,7 +155,8 @@ export interface InteriorColors {
  * Eigener Innenraum als Zeichenraster (32 px je Kachel im Spiel).
  * Legende: # Wand oben · w Wandfläche · . Boden · _ hinter dem Tresen (gesperrt) · B Tresen · R Regal
  * T Tisch · c Stuhl · b Bank · P Pflanze · K WC-Tür · G Grill · Q Bühne · k Fass · V Pfeiler
- * E Ausgang (genau in der vorletzten Zeile, unterste Zeile ist Wand).
+ * E Ausgang (direkt innen am Rand; mehrere Ausgänge möglich, sie werden den Türen des Gebäudes nach Lage zugeordnet)
+ * o Stehtisch · S Leinwand/LED-Wand.
  */
 export interface CustomInterior {
   id: string;
@@ -188,7 +194,7 @@ export function checkInterior(ci: CustomInterior): string | null {
   const w = ci.rows[0].length;
   if (w < 4) return 'zu schmal';
   if (ci.rows.some((r) => r.length !== w)) return 'Zeilen sind unterschiedlich lang';
-  if (!ci.rows[ci.rows.length - 2].includes('E')) return 'Ausgang E fehlt in der vorletzten Zeile';
+  if (!ci.rows.some((r) => r.includes('E'))) return 'Ausgang E fehlt';
   return null;
 }
 
@@ -209,10 +215,116 @@ function stampStadt(d: StadtData): string[][] {
   const t = Array.from({ length: d.h }, (_, y) => Array.from({ length: d.w }, (_, x) => d.rows[y]?.[x] ?? 'H'));
   for (const b of d.buildings)
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (t[y]?.[x] !== undefined) t[y][x] = b.style === 'fischbude' ? 'F' : 'S';
-  for (const b of d.buildings) if (b.door && b.interior && t[b.door.y]?.[b.door.x] !== undefined) t[b.door.y][b.door.x] = 'D';
+  for (const b of d.buildings) if (b.interior) for (const dd of doorTiles(b)) if (t[dd.y]?.[dd.x] !== undefined) t[dd.y][dd.x] = 'D';
   // Autos sind zwei Kacheln hoch
   for (let y = 0; y < d.h - 1; y++) for (let x = 0; x < d.w; x++) if (t[y][x] === 'C') t[y + 1][x] = 'Y';
   return t;
+}
+
+/** Alle Tür-Kacheln eines Gebäudes (Haupttür + weitere). */
+export function doorTiles(b: Building): { x: number; y: number }[] {
+  const out = [...(b.door ? [b.door] : []), ...(b.doors ?? [])];
+  return out.filter((d, i) => out.findIndex((e) => e.x === d.x && e.y === d.y) === i);
+}
+
+/** Seite einer Tür am Gebäude: oben/unten zuerst, sonst links/rechts. */
+export function doorDir(b: Building, d: { x: number; y: number }): { ox: number; oy: number } {
+  if (d.y === b.y) return { ox: 0, oy: -1 };
+  if (d.y === b.y + b.h - 1) return { ox: 0, oy: 1 };
+  if (d.x === b.x) return { ox: -1, oy: 0 };
+  if (d.x === b.x + b.w - 1) return { ox: 1, oy: 0 };
+  return { ox: 0, oy: 1 };
+}
+
+/* Eingänge und Ausgänge zuordnen: Wer oben links hineingeht, steht drinnen oben links und umgekehrt. */
+type Side = 'top' | 'bottom' | 'left' | 'right';
+function exitSide(m: GameMap, x: number, y: number): Side {
+  if (y <= 1) return 'top';
+  if (y >= m.h - 2) return 'bottom';
+  return x <= 1 ? 'left' : 'right';
+}
+function exitTiles(m: GameMap) {
+  const out: { x: number; y: number; side: Side }[] = [];
+  m.tiles.forEach((r, y) => r.forEach((c, x) => c === 'E' && out.push({ x, y, side: exitSide(m, x, y) })));
+  return out;
+}
+const inward: Record<Side, [number, number]> = { top: [0, 1.25], bottom: [0, -1.25], left: [1.25, 0], right: [-1.25, 0] };
+
+/** Wo man drinnen steht, wenn man durch diese Tür hineingeht. */
+export function interiorSpawn(door: Door): { x: number; y: number } {
+  const m = MAPS[door.to];
+  const b = BUILDINGS[door.b];
+  const ex = exitTiles(m);
+  if (!b || !ex.length) return m.spawn;
+  const rx = (door.x - b.x + 0.5) / b.w;
+  const top = door.y === b.y;
+  let best = ex[0];
+  let bs = Infinity;
+  for (const e of ex) {
+    const sideCost = (e.side === 'top') === top ? 0 : e.side === 'left' || e.side === 'right' ? 0.6 : 1;
+    const sc = Math.abs((e.x + 0.5) / m.w - rx) + sideCost;
+    if (sc < bs) {
+      bs = sc;
+      best = e;
+    }
+  }
+  const [dx, dy] = inward[best.side];
+  return { x: best.x + 0.5 + dx, y: best.y + 0.5 + dy };
+}
+
+/** Durch welche Stadttür man herauskommt, wenn man drinnen an diesem Ausgang steht. */
+export function exitDoor(mapId: MapId, x: number, y: number): Door | null {
+  const m = MAPS[mapId];
+  const cand = DOORS.filter((d) => d.to === mapId);
+  if (!m || !cand.length) return null;
+  const side = exitSide(m, Math.floor(x), Math.floor(y));
+  const rx = x / m.w;
+  let best = cand[0];
+  let bs = Infinity;
+  for (const d of cand) {
+    const b = BUILDINGS[d.b];
+    if (!b) continue;
+    const top = d.y === b.y;
+    const sideCost = (side === 'top') === top ? 0 : side === 'left' || side === 'right' ? 0.6 : 1;
+    const sc = Math.abs((d.x - b.x + 0.5) / b.w - rx) + sideCost;
+    if (sc < bs) {
+      bs = sc;
+      best = d;
+    }
+  }
+  return best;
+}
+
+/** Treppen zwischen Innenräumen (beide Richtungen). */
+export const STAIRS: Record<string, MapId> = { ratskeller: 'saal', saal: 'ratskeller' };
+
+/** Wo man ankommt, wenn man über die Treppe in den Raum `to` geht. */
+export function stairSpawn(to: MapId): { x: number; y: number } {
+  const m = MAPS[to];
+  for (let y = 0; y < m.h; y++)
+    for (let x = 0; x < m.w; x++)
+      if (m.tiles[y][x] === 'L')
+        for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) {
+          const c = m.tiles[y + dy]?.[x + dx];
+          if (c && c !== 'L' && c !== '#' && walkableChar(c)) return { x: x + dx + 0.5, y: y + dy + 0.5 };
+        }
+  return m.spawn;
+}
+
+/** Nächster Ausgang in einem Innenraum (für Bots und Eingehakte). */
+export function nearestExit(m: GameMap, x: number, y: number) {
+  let best: { x: number; y: number } | null = null;
+  let bd = Infinity;
+  const ex = exitTiles(m);
+  if (!ex.length) m.tiles.forEach((r, y) => r.forEach((c, x) => c === 'L' && ex.push({ x, y, side: 'bottom' })));
+  for (const e of ex) {
+    const d = Math.hypot(e.x + 0.5 - x, e.y + 0.5 - y);
+    if (d < bd) {
+      bd = d;
+      best = e;
+    }
+  }
+  return best;
 }
 
 /** Aktive Stadtkarte setzen: Kacheln, Gebäude, Türen, Gegenstände, Streife. */
@@ -231,7 +343,7 @@ export function setStadt(d: StadtData) {
   DOORS.splice(
     0,
     DOORS.length,
-    ...d.buildings.filter((b) => b.door && b.interior && MAPS[b.interior]).map((b) => ({ x: b.door!.x, y: b.door!.y, to: b.interior!, out: (b.door!.y === b.y ? -1 : 1) as 1 | -1 })),
+    ...d.buildings.flatMap((b, bi) => (b.interior && MAPS[b.interior] ? doorTiles(b).map((dd) => ({ x: dd.x, y: dd.y, to: b.interior!, ...doorDir(b, dd), b: bi })) : [])),
   );
   MAPS.stadt = { id: 'stadt', name: 'Wildeshausen', w: d.w, h: d.h, tiles, spawn: { x: d.spawn.x + 0.5, y: d.spawn.y + 0.5 }, zoom: 1, style: 'stadt', wc: wcSpots(tiles) };
   SLOTS.splice(0, SLOTS.length, ...buildSlots(d));
@@ -253,23 +365,28 @@ export function setStadt(d: StadtData) {
   #  Wand (oben)          w  Wandfläche          .  Boden          _  Boden hinter dem Tresen (gesperrt)
   B  Tresen               R  Regal mit Flaschen  T  Tisch          c  Stuhl          b  Bank
   P  Pflanze              K  WC-Tür              G  Gyros-Grill    Q  Bühne          k  Fass
-  V  Gewölbepfeiler       E  Ausgang
+  V  Gewölbepfeiler       E  Ausgang             p  Podest (erhöht, begehbar)
+  o  Stehtisch            S  LED-Wand            L  Treppe in den verbundenen Raum
 */
 
 const BRASSERIE = [
-  '####################',
-  '#wwRRRRRRRRRRwwwwKw#',
-  '#____________......#',
-  '#BBBBBBBBBBBB......#',
-  '#..................#',
-  '#.c.c.c.c.c........#',
-  '#.........cTc..cTc.#',
-  '#.cTc..cTc.........#',
-  '#..............cTc.#',
-  '#P.cTc..cTc........#',
-  '#.................P#',
-  '#........EE........#',
-  '####################',
+  '########################',
+  '#wKKwwwwwwwwwwwwwwwwwww#',
+  '#......................#',
+  '#wwwwwwwwwwwwwwwwwww..w#',
+  '#pcTcpcTcpcTcpcTcpp...p#',
+  '#pp..................pp#',
+  '#pc.......BBBB.......cp#',
+  '#pT......B____B......Tp#',
+  '#pc......B_VV_B......cp#',
+  '#pT......B____B......Tp#',
+  '#pc.......BBBB..wwwwwww#',
+  '#pp.............wcTcTc.#',
+  '#pP..............cTcTc.#',
+  '#pp.............w.....P#',
+  '#pp.............wcTcTc.#',
+  '#P.......EE.....w......#',
+  '########################',
 ];
 
 const ZORBAS = [
@@ -296,29 +413,49 @@ const RATSKELLER = [
   '#................#',
   '#.bTTTb...bTTTb..#',
   '#.........V....V.#',
-  '#P...............#',
+  '#P.............LL#',
   '#.......EE......P#',
   '##################',
 ];
 
+const SAAL = [
+  '######################',
+  '#wwRRwwwwwwwwwwwwwwKw#',
+  '#____................#',
+  '#BBBB................#',
+  '#..cccccccccccccccc..#',
+  '#..TTTTTTTTTTTTTTTT..#',
+  '#..cccccccccccccccc..#',
+  '#....................#',
+  '#..cccccccccccccccc..#',
+  '#..TTTTTTTTTTTTTTTT..#',
+  '#..cccccccccccccccc..#',
+  '#LL.................P#',
+  '######################',
+];
+
 const ZELT = [
-  '##############################',
-  '#wKKwwwwwwwwwwwwwwwwwwwwwwwww#',
-  '#.........QQQQQQQQQQ.....____#',
-  '#.........QQQQQQQQQQ.....B___#',
-  '#........................B___#',
-  '#.bbbbbbbbb..bbbbbbbbb...B___#',
-  '#.TTTTTTTTT..TTTTTTTTT...B___#',
-  '#.bbbbbbbbb..bbbbbbbbb...B___#',
-  '#........................B___#',
-  '#.bbbbbbbbb..bbbbbbbbb...B___#',
-  '#.TTTTTTTTT..TTTTTTTTT...B___#',
-  '#.bbbbbbbbb..bbbbbbbbb...B___#',
-  '#........................B___#',
-  '#.kk.....................B___#',
-  '#P..........................P#',
-  '#.............EE.............#',
-  '##############################',
+  '################################',
+  '#wEEEwwwwwwwwwwwwwwwwwwwwwwEEEw#',
+  '#..........__________..........#',
+  '#..........BBBBBBBBBB..........#',
+  '#......o...............o.......#',
+  '#..............................#',
+  '#__B.....o...............o..B__#',
+  '#k_B........V......V........B_k#',
+  '#__B..........BBBB..........B__#',
+  '#__B...o......B__B......o...B__#',
+  '#__B..........BBBB..........B__#',
+  '#__B........V......V........B__#',
+  '#...........................B_k#',
+  '#.....o................o....B__#',
+  '#........o.....................#',
+  '#.........................o....#',
+  '#......o.VQQQQQQQQQQQQV........#',
+  '#.........QQQQQQQQQQQQ...o.....#',
+  '#.........QQQQQQQQQQQQ.........#',
+  '#.EEE.....QQSSSSSSSSQQ.........#',
+  '################################',
 ];
 
 function grid(rows: string[]): string[][] {
@@ -338,6 +475,7 @@ export const MAPS: Record<MapId, GameMap> = {
   brasserie: mk('brasserie', 'Brasserie · Wirt Thuns', BRASSERIE),
   zorbas: mk('zorbas', 'Zorbas', ZORBAS),
   ratskeller: mk('ratskeller', 'Ratskeller', RATSKELLER),
+  saal: mk('saal', 'Rathaussaal', SAAL),
   zelt: mk('zelt', 'Festzelt', ZELT),
 };
 
@@ -345,9 +483,13 @@ function mk(id: MapId, name: string, rows: string[], style: BaseInterior = id as
   const tiles = grid(rows);
   const h = tiles.length;
   const w = tiles[0].length;
-  const ex = tiles[h - 2].indexOf('E');
-  const twoWide = tiles[h - 2][ex + 1] === 'E';
-  return { id, name, w, h, tiles, spawn: { x: ex + (twoWide ? 1 : 0.5), y: h - 2.6 }, zoom: w > 22 ? 1.3 : 1.5, style, wc: wcSpots(tiles) };
+  let ey = h - 2;
+  const ch = rows.some((r) => r.includes('E')) ? 'E' : 'L';
+  while (ey > 0 && !tiles[ey].includes(ch)) ey--;
+  const ex = Math.max(1, tiles[ey].indexOf(ch));
+  const twoWide = tiles[ey][ex + 1] === ch;
+  const sy = ey >= h - 2 ? ey - 0.6 : ey + 1.4;
+  return { id, name, w, h, tiles, spawn: { x: ex + (twoWide ? 1 : 0.5), y: sy }, zoom: w > 22 ? 1.3 : 1.5, style, wc: wcSpots(tiles) };
 }
 
 export function tileAt(map: GameMap, x: number, y: number): string | undefined {
@@ -378,10 +520,12 @@ function buildSlots(d: StadtData): Slot[] {
   const s: Slot[] = [];
   d.items.forEach((it, i) => s.push(slot('stadt', i, it.x, it.y, it.kind, ITEM_RESPAWN[it.kind])));
   // Brasserie: Bier am Tresen, Kurze, und selten der Charly
-  [2, 4, 6, 9, 11].forEach((x, i) => s.push(slot('brasserie', i, x, 3, 'bier', 15000)));
-  s.push(slot('brasserie', 0, 8, 3, 'kurzer', 45000));
-  s.push(slot('brasserie', 0, 1, 3, 'charly', 150000));
-  s.push(slot('brasserie', 0, 10, 3, 'wasser', 20000));
+  // ovale Theke: rundherum begehbar
+  [[10, 6], [12, 6], [9, 8], [14, 9], [11, 10], [13, 10]].forEach(([x, y], i) => s.push(slot('brasserie', i, x, y, 'bier', 15000)));
+  s.push(slot('brasserie', 0, 14, 7, 'kurzer', 45000));
+  s.push(slot('brasserie', 0, 9, 7, 'charly', 150000));
+  s.push(slot('brasserie', 0, 13, 6, 'wasser', 20000));
+  s.push(slot('brasserie', 0, 10, 10, 'cola', 20000));
 
   // Zorbas: Penne-Gyros am Tresen, dazu ein Bier
   s.push(slot('zorbas', 0, 2, 3, 'gyros', 15000));
@@ -390,22 +534,28 @@ function buildSlots(d: StadtData): Slot[] {
   s.push(slot('zorbas', 0, 5, 3, 'fanta', 20000));
 
   // Ratskeller
+  [1, 3].forEach((x, i) => s.push(slot('saal', i, x, 3, 'bier', 15000)));
+  s.push(slot('saal', 0, 2, 3, 'wasser', 20000));
+  s.push(slot('saal', 0, 8, 5, 'runde', 120000));
+  s.push(slot('saal', 0, 14, 9, 'mett', 60000));
   [2, 5].forEach((x, i) => s.push(slot('ratskeller', i, x, 3, 'bier', 15000)));
   s.push(slot('ratskeller', 0, 7, 3, 'kurzer', 45000));
   s.push(slot('ratskeller', 0, 3, 3, 'cola', 20000));
   s.push(slot('ratskeller', 0, 4, 6, 'mett', 60000));
   s.push(slot('ratskeller', 0, 12, 6, 'runde', 120000));
 
-  // Festzelt: langer Tresen, Mettbrötchen, Spendierrunde
-  [3, 5, 7, 9, 11].forEach((y, i) => s.push(slot('zelt', i, 25, y, 'bier', 10000)));
-  s.push(slot('zelt', 0, 25, 12, 'kurzer', 40000));
-  s.push(slot('zelt', 0, 6, 6, 'mett', 60000));
-  s.push(slot('zelt', 0, 25, 8, 'runde', 90000));
-  s.push(slot('zelt', 0, 25, 4, 'cola', 15000));
-  s.push(slot('zelt', 0, 25, 6, 'wasser', 15000));
-  s.push(slot('zelt', 0, 25, 10, 'fanta', 15000));
-  s.push(slot('zelt', 1, 17, 10, 'bier', 20000));
-  s.push(slot('zelt', 2, 5, 10, 'bier', 20000));
+  // Festzelt: Theke oben, links, rechts und Insel in der Mitte
+  [12, 14, 16, 18, 20].forEach((x, i) => s.push(slot('zelt', i, x, 3, 'bier', 10000)));
+  [7, 9, 11].forEach((y, i) => s.push(slot('zelt', 5 + i, 28, y, 'bier', 12000)));
+  [7, 10].forEach((y, i) => s.push(slot('zelt', 8 + i, 3, y, 'bier', 12000)));
+  s.push(slot('zelt', 10, 15, 10, 'bier', 12000));
+  s.push(slot('zelt', 0, 14, 8, 'kurzer', 40000));
+  s.push(slot('zelt', 1, 3, 9, 'kurzer', 40000));
+  s.push(slot('zelt', 0, 17, 9, 'runde', 90000));
+  s.push(slot('zelt', 0, 9, 14, 'mett', 60000));
+  s.push(slot('zelt', 0, 28, 13, 'cola', 15000));
+  s.push(slot('zelt', 0, 13, 3, 'wasser', 15000));
+  s.push(slot('zelt', 0, 3, 11, 'fanta', 15000));
 
   // Eigene Innenräume
   for (const ci of d.interiors ?? []) if (MAPS[ci.id]) (ci.items ?? []).forEach((it, i) => s.push(slot(ci.id, i, it.x, it.y, it.kind, Math.round(ITEM_RESPAWN[it.kind] / 2))));
