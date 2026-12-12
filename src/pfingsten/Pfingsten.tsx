@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS } from './art';
+import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS, SPR_H, SPR_W } from './art';
 import { Game, ITEM_INFO, RULES } from './engine';
-import { MAPS } from './map';
+import { DEFAULT_STADT, MAPS, NIETEN, setStadt } from './map';
+import { isCustomMapActive, loadCustomMap, setCustomMapActive } from './custom-map';
 import { FireNet, LocalNet, type Net } from './net';
 import { render } from './render';
+import { type Bubble, Voice } from './voice';
 import './pfingsten.css';
 
 interface Profile {
@@ -30,7 +32,7 @@ export function Pfingsten() {
 
   useEffect(() => {
     const title = document.title;
-    document.title = 'Pfingsten · La Schickeria';
+    document.title = 'Gildehausen · La Schickeria';
     return () => {
       document.title = title;
     };
@@ -55,7 +57,12 @@ export function Pfingsten() {
         setProfile(p);
         localStorage.setItem(KEY, JSON.stringify(p));
       }}
-      onStart={(net, bots) => setMode({ kind: 'game', net, bots })}
+      onStart={(net, bots) => {
+        // Welche Stadtkarte gilt: die der Online-Welt, sonst die eigene (falls aktiv), sonst die Standardkarte
+        const map = net.online ? (net as FireNet).map : loadCustomMap(true);
+        setStadt(map ?? DEFAULT_STADT);
+        setMode({ kind: 'game', net, bots });
+      }}
     />
   );
 }
@@ -73,7 +80,9 @@ function Sprite({ look, dir, frame = 0, scale = 5, drinking = false }: { look: L
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.drawImage(avatarSprite(look, dir, frame, drinking), 0, 0, c.width, c.height);
   }, [look.g, look.flower, look.hair, look.skin, dir, frame, drinking]);
-  return <canvas ref={ref} width={18 * scale} height={30 * scale} class="pf-sprite" />;
+  // Scharf auf jedem Display: Canvas in Gerätepixeln, Anzeige in CSS-Pixeln
+  const n = Math.max(1, Math.round((scale * (window.devicePixelRatio || 1)) / 2));
+  return <canvas ref={ref} width={SPR_W * n} height={SPR_H * n} style={{ width: (SPR_W / 2) * scale + 'px', height: (SPR_H / 2) * scale + 'px' }} class="pf-sprite" />;
 }
 
 function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: Profile) => void; onStart: (net: Net, bots: number) => void }) {
@@ -81,6 +90,8 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [tick, setTick] = useState(0);
+  const hasCustom = !!loadCustomMap();
+  const [custom, setCustom] = useState(isCustomMapActive);
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 220);
     return () => clearInterval(id);
@@ -96,7 +107,7 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
       onStart(await fn(), 0);
     } catch (e) {
       console.error(e);
-      setErr(e instanceof Error && e.message.includes('gibt es nicht') ? e.message : 'Verbindung klappt nicht. Sind die neuen Datenbank-Regeln schon eingetragen?');
+      setErr(e instanceof Error && /gibt es nicht|voll/.test(e.message) ? e.message : 'Verbindung klappt nicht. Sind die neuen Datenbank-Regeln schon eingetragen?');
     } finally {
       setBusy(false);
     }
@@ -106,8 +117,9 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
   return (
     <main class="pf-menu">
       <a class="pf-back" href="#/">‹ La Schickeria</a>
-      <p class="eyebrow">Gildefest Wildeshausen</p>
-      <h1 class="pf-title">Pfingsten</h1>
+      <img class="pf-wappen" src="./gildehausen-wappen.svg" alt="Wappen von Gildehausen" />
+      <h1 class="pf-title">Gildehausen</h1>
+      <p class="eyebrow">Das Gildefest-Stadtspiel</p>
       <p class="hint">Lauf durch die Innenstadt und trink so viele Biere wie möglich.</p>
 
       <div class="pf-preview">
@@ -121,9 +133,10 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
           <div class="pf-seg">
             <button class={look.g === 'm' ? 'on' : ''} onClick={() => setLook({ g: 'm' })}>Gildebruder</button>
             <button class={look.g === 'w' ? 'on' : ''} onClick={() => setLook({ g: 'w' })}>Festdame</button>
+            <button class={look.g === 'o' ? 'on' : ''} onClick={() => setLook({ g: 'o' })}>Offizier</button>
           </div>
         </div>
-        <Swatches label="Blumen am Zylinder" colors={FLOWERS} value={look.flower} onPick={(i) => setLook({ flower: i })} />
+        <Swatches label={look.g === 'o' ? 'Blume an der Mütze' : 'Blumen am Zylinder'} colors={FLOWERS} value={look.flower} onPick={(i) => setLook({ flower: i })} />
         <Swatches label="Haare" colors={HAIRS} value={look.hair} onPick={(i) => setLook({ hair: i })} />
         <Swatches label="Haut" colors={SKINS} value={look.skin} onPick={(i) => setLook({ skin: i })} />
       </div>
@@ -132,7 +145,7 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
         <button class="btn gold" disabled={!ok || busy} onClick={() => onStart(new LocalNet(), 4)}>
           Probewelt mit Bots
         </button>
-        <button class="btn grey" disabled={!ok || busy} onClick={() => online(() => FireNet.create())}>
+        <button class="btn grey" disabled={!ok || busy} onClick={() => online(() => FireNet.create(loadCustomMap(true)))}>
           Welt eröffnen (mit Freunden)
         </button>
         <div class="pf-join">
@@ -144,9 +157,43 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
         {err && <p class="error">{err}</p>}
       </div>
 
+      <div class="card pf-mapcard">
+        <div class="pf-row">
+          <span class="label">Karte</span>
+          <a class="btn grey small" href="#/gildehausen/editor">
+            Karteneditor
+          </a>
+        </div>
+        {hasCustom ? (
+          <div class="pf-seg">
+            <button
+              class={!custom ? 'on' : ''}
+              onClick={() => {
+                setCustomMapActive(false);
+                setCustom(false);
+              }}
+            >
+              Standardkarte
+            </button>
+            <button
+              class={custom ? 'on' : ''}
+              onClick={() => {
+                setCustomMapActive(true);
+                setCustom(true);
+              }}
+            >
+              Meine Karte
+            </button>
+          </div>
+        ) : (
+          <p class="hint">Im Editor kannst du die Stadt selbst bauen und dein Satellitenbild als Vorlage nutzen.</p>
+        )}
+        <p class="hint">Wer eine Welt eröffnet, gibt seine Karte an alle Mitspieler weiter.</p>
+      </div>
+
       <div class="card pf-help">
         <span class="label">Spezials</span>
-        {(Object.keys(ITEM_INFO) as (keyof typeof ITEM_INFO)[]).map((k) => (
+        {(Object.keys(ITEM_INFO) as (keyof typeof ITEM_INFO)[]).filter((k) => !NIETEN.includes(k)).map((k) => (
           <p key={k}>
             <b>
               {ITEM_INFO[k].emoji} {ITEM_INFO[k].name}
@@ -154,6 +201,9 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
             {where[k]} {ITEM_INFO[k].text}.
           </p>
         ))}
+        <p>
+          <b>💧🥤🍊 Nieten</b> Wasser, Cola und Fanta stehen zwischen den Bieren. Austrinken kostet Zeit und füllt die Blase, zählt aber nicht.
+        </p>
         <p>
           <b>🚻 Pinkelpause</b> Nach {RULES.bladder} Bier ist die Blase voll. Erst nach dem Klo (Dixi am Gildeplatz oder WC drinnen) gibt es wieder Bier.
         </p>
@@ -173,6 +223,9 @@ const where: Record<keyof typeof ITEM_INFO, string> = {
   charly: 'Selten, nur bei Wirt Thuns in der Brasserie.',
   mett: 'Im Festzelt und im Ratskeller.',
   runde: 'Am Tresen im Festzelt und im Ratskeller.',
+  wasser: 'Steht zwischen den Bieren.',
+  cola: 'Steht zwischen den Bieren.',
+  fanta: 'Steht zwischen den Bieren.',
 };
 
 function Swatches({ label, colors, value, onPick }: { label: string; colors: string[]; value: number; onPick: (i: number) => void }) {
@@ -210,6 +263,9 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
   const gameRef = useRef<Game>();
   const [hud, setHud] = useState<Hud | null>(null);
   const [hideResults, setHideResults] = useState(false);
+  const voiceRef = useRef<Voice | null>(null);
+  const [bubbles, setBubbles] = useState<Bubble[] | null>(null);
+  const [voiceErr, setVoiceErr] = useState('');
   const isHost = !net.online || net.meta.host === net.uid;
 
   useEffect(() => {
@@ -298,6 +354,14 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
       if (t - hudAt > 150) {
         hudAt = t;
         setHud(makeHud(game));
+        // Video-Chat: Abstände zu den anderen im selben Raum
+        const v = voiceRef.current;
+        if (v?.room) {
+          const me = game.self;
+          const dist = new Map<string, number>();
+          for (const o of game.remoteActors()) if (o.map === me.map) dist.set(o.id, Math.hypot(o.x - me.x, o.y - me.y));
+          v.update(dist);
+        }
       }
       raf = requestAnimationFrame(loop);
     };
@@ -314,8 +378,30 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
       removeEventListener('keyup', ku);
       removeEventListener('blur', blur);
       lock?.release();
+      voiceRef.current?.stop();
     };
   }, []);
+
+  const startVoice = async () => {
+    setVoiceErr('');
+    const v = new Voice();
+    voiceRef.current = v;
+    v.onChange = () => setBubbles(v.room ? v.bubbles() : null);
+    try {
+      await v.start(net.code!, net.uid, profile.name.trim());
+    } catch (e) {
+      console.error(e);
+      v.stop();
+      voiceRef.current = null;
+      setBubbles(null);
+      setVoiceErr(e instanceof Error && e.name === 'NotAllowedError' ? 'Kamera oder Mikro wurde nicht erlaubt.' : 'Video-Chat klappt gerade nicht.');
+    }
+  };
+  const stopVoice = () => {
+    voiceRef.current?.stop();
+    voiceRef.current = null;
+    setBubbles(null);
+  };
 
   useEffect(() => {
     if (hud?.phase === 'running') setHideResults(false);
@@ -372,6 +458,38 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               </div>
             ))}
           </div>
+          {net.online && Voice.available() && (
+            <div class="pf-voice">
+              {bubbles && (
+                <div class="pf-bubbles">
+                  {bubbles.map((b) => (
+                    <VideoBubble key={b.id} b={b} />
+                  ))}
+                </div>
+              )}
+              <div class="pf-voice-btns">
+                {!bubbles && (
+                  <button class="pf-vbtn" onClick={startVoice} title="Video-Chat bei Nähe">
+                    🎥
+                  </button>
+                )}
+                {bubbles && (
+                  <>
+                    <button class={`pf-vbtn ${voiceRef.current?.mic ? '' : 'off'}`} onClick={() => voiceRef.current?.setMic(!voiceRef.current.mic)}>
+                      {voiceRef.current?.mic ? '🎤' : '🔇'}
+                    </button>
+                    <button class={`pf-vbtn ${voiceRef.current?.cam ? '' : 'off'}`} onClick={() => voiceRef.current?.setCam(!voiceRef.current.cam)}>
+                      {voiceRef.current?.cam ? '📷' : '🚫'}
+                    </button>
+                    <button class="pf-vbtn off" onClick={stopVoice} title="Video-Chat verlassen">
+                      ✕
+                    </button>
+                  </>
+                )}
+              </div>
+              {voiceErr && <p class="pf-voice-err">{voiceErr}</p>}
+            </div>
+          )}
           {(hud.phase === 'free' || (hud.phase === 'ended' && hideResults)) && isHost && (
             <button class="btn gold pf-start" onClick={startRound}>
               Runde starten ({RULES.roundMs / 60000} Min)
@@ -382,6 +500,24 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
         </>
       )}
     </main>
+  );
+}
+
+function VideoBubble({ b }: { b: Bubble }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !b.video) return;
+    b.video.attach(el);
+    return () => {
+      b.video?.detach(el);
+    };
+  }, [b.video]);
+  return (
+    <div class={`pf-bubble ${b.speaking ? 'speaking' : ''} ${b.me ? 'me' : ''}`}>
+      {b.video ? <video ref={ref} autoPlay playsInline muted={b.me} /> : <span class="pf-bubble-empty">{b.name.slice(0, 1)}</span>}
+      <small>{b.name}</small>
+    </div>
   );
 }
 
@@ -410,7 +546,7 @@ function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullab
   return (
     <div class="pf-results">
       <div class="pf-results-card">
-        <p class="eyebrow">Bierkönig von Pfingsten</p>
+        <p class="eyebrow">Bierkönig von Gildehausen</p>
         <div class="pf-king">
           <Sprite look={king.look} dir={0} scale={5} drinking />
           <span class="pf-crown">👑</span>

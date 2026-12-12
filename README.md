@@ -6,14 +6,17 @@ Browser-Partyspiel: Host legt ein Spiel an, Gäste treten per QR-Code oder 4-ste
 - Frontend: Vite + TypeScript + Preact, statisch auf GitHub Pages
 - Echtzeit: Firebase Realtime Database + Anonymous Auth (Gratis-Tarif Spark)
 
-## Pfingsten (`#/pfingsten`)
+## Gildehausen (`#/gildehausen`, früher `#/pfingsten`)
 
 Top-down-Stadtspiel zum Wildeshauser Gildefest. Code in `src/pfingsten/`:
 
 - `map.ts`: Stadtkarte (nach Skizze), Innenräume als Text-Raster, Item-Plätze, Ordnungsamt-Route. Hier wird die Karte angepasst.
 - `art.ts`: komplette Pixelgrafik im Code (Stadt 16 px je Kachel, Innenräume 32 px), Avatare im Gilde-Look.
 - `engine.ts`: Spiellogik, alle Zahlen zum Feintunen in `RULES`.
-- `net.ts`: Probewelt lokal mit Bots oder gemeinsame Welt über Firebase (`pfingsten/<code>`).
+- `net.ts`: Probewelt lokal mit Bots oder gemeinsame Welt über Firebase (`pfingsten/<code>`), höchstens 5 Leute pro Welt.
+- `stadt.json`: Standardkarte. Eigene Karten baut man im Karteneditor unter `#/gildehausen/editor` (Satellitenbild als Vorlage einlegen, Boden malen, Gebäude aufziehen, Türen, Getränke, Streife, Startpunkt). „Datei exportieren“ erzeugt eine JSON-Datei, die `stadt.json` ersetzen kann.
+- `photo.ts` + `PhotoDesigner.tsx`: Gebäude-Aussehen aus Fotos. Im Editor ein Gebäude wählen, Fassadenfoto laden; der Browser liest Farben, Fensterachsen und Markise aus und baut eine Pixel-Fassade (`look` am Gebäude, gezeichnet in `art.ts` › `drawLook`). Die Fotos selbst werden nicht gespeichert.
+- `voice.ts` + `worker/livekit-token.js`: Video-Chat bei Nähe über LiveKit. Ausgeblendet, solange in `livekit-config.ts` keine Worker-Adresse steht. Einrichtung: siehe Anleitung im Projekt.
 
 ## Einrichten
 

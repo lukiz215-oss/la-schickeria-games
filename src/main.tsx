@@ -8,6 +8,7 @@ import './style.css';
 
 const Saufomat = lazy(() => import('./saufomat/Saufomat').then((m) => ({ default: m.Saufomat })));
 const Pfingsten = lazy(() => import('./pfingsten/Pfingsten').then((m) => ({ default: m.Pfingsten })));
+const Editor = lazy(() => import('./pfingsten/Editor').then((m) => ({ default: m.Editor })));
 const Demo = lazy(() => import('./demo/Demo').then((m) => ({ default: m.Demo })));
 
 /** Fängt Darstellungsfehler ab, damit ein Fehler nie den ganzen Bildschirm leer lässt; nach kurzer Zeit wird neu gezeichnet. */
@@ -37,8 +38,10 @@ function App() {
       return <Suspense fallback={<main class="screen"><p class="hint">Demo lädt …</p></main>}><Demo /></Suspense>;
     case 'saufomat':
       return <Suspense fallback={<main class="screen"><p class="hint">Saufomat lädt …</p></main>}><Saufomat /></Suspense>;
+    case 'editor':
+      return <Suspense fallback={<main class="screen"><p class="hint">Editor lädt …</p></main>}><Editor /></Suspense>;
     case 'pfingsten':
-      return <Suspense fallback={<main class="screen"><p class="hint">Pfingsten lädt …</p></main>}><Pfingsten /></Suspense>;
+      return <Suspense fallback={<main class="screen"><p class="hint">Gildehausen lädt …</p></main>}><Pfingsten /></Suspense>;
     default:
       return (
         <main class="screen home">
@@ -62,10 +65,10 @@ function App() {
               <small>Hebel ziehen, Walze dreht, Anweisung gilt</small>
             </span>
           </a>
-          <a class="demo-teaser pfingsten-teaser" href="#/pfingsten">
-            <span class="demo-play">🎩</span>
+          <a class="demo-teaser pfingsten-teaser" href="#/gildehausen">
+            <img class="demo-play pf-teaser-wappen" src="./gildehausen-wappen.svg" alt="" />
             <span>
-              <strong>Pfingsten</strong>
+              <strong>Gildehausen</strong>
               <small>Gildefest-Stadtspiel: lauf durch Wildeshausen und sammel Biere</small>
             </span>
           </a>
