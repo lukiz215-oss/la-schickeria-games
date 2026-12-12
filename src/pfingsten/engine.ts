@@ -3,13 +3,15 @@
  * Alle Zahlen zum Feintunen stehen oben in RULES.
  */
 import type { Look } from './art';
-import { bfs, DOORS, type ItemKind, MAPS, type MapId, PATROL_LEN, patrolAt, pathTo, SLOTS, type Slot, tileAt, walkable } from './map';
+import { bfs, DOORS, type ItemKind, MAPS, NIETEN, type MapId, PATROL_LEN, patrolAt, pathTo, SLOTS, type Slot, tileAt, walkable } from './map';
 import type { GameEvent, LocalNet, Net } from './net';
 
 export const RULES = {
   speed: 4.2, // Kacheln pro Sekunde
   botSpeed: 3.3,
   drinkMs: 4500, // ein Bier austrinken
+  nieteMs: 3000, // eine Niete austrinken (zählt nicht)
+  kurzer: 2, // so viele Biere zählt ein Kurzer
   drinkSlow: 0.65, // Tempo beim Trinken
   bladder: 5, // so viele Biere, dann muss man
   peeMs: 4000,
@@ -29,11 +31,14 @@ export const RULES = {
 
 export const ITEM_INFO: Record<ItemKind, { name: string; text: string; emoji: string }> = {
   bier: { name: 'Bier', text: 'Austrinken, dann zählt es', emoji: '🍺' },
-  kurzer: { name: 'Kurzer', text: 'Zählt sofort als ein Bier', emoji: '🥃' },
+  kurzer: { name: 'Kurzer', text: 'Zählt sofort wie zwei Biere', emoji: '🥃' },
   fisch: { name: 'Fischbrötchen', text: 'Schneller für 30 Sekunden', emoji: '🐟' },
   gyros: { name: 'Penne-Gyros', text: 'Richtig schnell für 12 Sekunden', emoji: '🍝' },
   charly: { name: 'Charly', text: 'Du trinkst 3 Minuten lang doppelt so schnell', emoji: '✨' },
   mett: { name: 'Mettbrötchen', text: 'Eine Minute keine Strafen', emoji: '🥖' },
+  wasser: { name: 'Niete: Wasser', text: 'Zählt nicht, muss aber raus', emoji: '💧' },
+  cola: { name: 'Niete: Cola', text: 'Zählt nicht, muss aber raus', emoji: '🥤' },
+  fanta: { name: 'Niete: Fanta', text: 'Zählt nicht, muss aber raus', emoji: '🍊' },
   runde: { name: 'Spendierrunde', text: 'Alle in deiner Nähe trinken auf deine Rechnung', emoji: '🍻' },
 };
 
@@ -51,6 +56,8 @@ export interface Actor {
   /** verbleibende Trinkzeit (ms), 0 = trinkt nicht */
   drinking: number;
   drinkTotal: number;
+  /** trinkt gerade eine Niete */
+  niete: boolean;
   bladder: number;
   fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett', number>>; // läuft ab um (Zeit)
   peeUntil: number;
@@ -92,7 +99,7 @@ export class Game {
     const sp = MAPS.stadt.spawn;
     this.self = mkActor(net.uid, profile.name, profile.look, 'stadt', sp.x, sp.y);
     for (let i = 0; i < opts.bots; i++) {
-      const look: Look = { g: i % 2 ? 'w' : 'm', flower: (i * 2 + 1) % 5, hair: (i * 3 + 1) % 5, skin: i % 4 };
+      const look: Look = { g: i === 2 ? 'o' : i % 2 ? 'w' : 'm', flower: (i * 2 + 1) % 5, hair: (i * 3 + 1) % 5, skin: i % 4 };
       const pos = [[20, 30], [40, 14], [60, 42], [25, 46], [12, 20], [70, 58]][i % 6];
       const b = mkActor('bot' + i, BOT_NAMES[i % BOT_NAMES.length], look, 'stadt', pos[0] + 0.5, pos[1] + 0.5);
       b.bot = { path: [], think: 0 };
@@ -233,10 +240,12 @@ export class Game {
       a.drinking -= dt;
       if (a.drinking <= 0) {
         a.drinking = 0;
-        if (this.counts()) a.beers++;
+        if (this.counts() && !a.niete) a.beers++;
         if (!(a.fx.mett && a.fx.mett > now)) a.bladder++;
         if (a === this.self) {
-          this.toast(`${a.beers}. Bier!`, a.bladder >= RULES.bladder ? 'Blase voll: ab zur Toilette' : undefined, '🍺', a.bladder >= RULES.bladder);
+          const full = a.bladder >= RULES.bladder ? 'Blase voll: ab zur Toilette' : undefined;
+          if (a.niete) this.toast('Leer. Leider kein Bier', full, '😕', !!full);
+          else this.toast(`${a.beers}. Bier!`, full, '🍺', !!full);
         }
       }
     }
@@ -291,6 +300,9 @@ export class Game {
   private wants(a: Actor, kind: ItemKind, now: number) {
     switch (kind) {
       case 'bier':
+      case 'wasser':
+      case 'cola':
+      case 'fanta':
         return a.drinking === 0 && a.bladder < RULES.bladder;
       case 'kurzer':
         return a.bladder < RULES.bladder;
@@ -322,9 +334,17 @@ export class Game {
       case 'bier':
         a.drinkTotal = a.fx.charly && a.fx.charly > now ? RULES.drinkMs * RULES.charlyFactor : RULES.drinkMs;
         a.drinking = a.drinkTotal;
+        a.niete = false;
         return;
+      case 'wasser':
+      case 'cola':
+      case 'fanta':
+        a.drinkTotal = RULES.nieteMs;
+        a.drinking = a.drinkTotal;
+        a.niete = true;
+        break;
       case 'kurzer':
-        if (this.counts()) a.beers++;
+        if (this.counts()) a.beers += RULES.kurzer;
         break;
       case 'fisch':
         a.fx.fisch = now + RULES.fischMs;
@@ -449,7 +469,7 @@ export class Game {
     } else {
       for (const s of SLOTS) {
         if (!this.wants(b, s.kind, now) || !this.isAvailable(s)) continue;
-        if (s.map === b.map) consider(s.stand.x, s.stand.y, d(s.stand.x, s.stand.y) - (s.kind === 'bier' ? 0 : 4));
+        if (s.map === b.map) consider(s.stand.x, s.stand.y, d(s.stand.x, s.stand.y) - (s.kind === 'bier' || NIETEN.includes(s.kind) ? 0 : 4));
         else if (b.map === 'stadt' && s.map !== 'stadt') {
           const e = exitOrDoor(s.map);
           consider(e.x, e.y, d(e.x, e.y) + 18);
@@ -474,7 +494,7 @@ export class Game {
 }
 
 function mkActor(id: string, name: string, look: Look, map: MapId, x: number, y: number): Actor {
-  return { id, name, look, map, x, y, dir: 0, moving: false, anim: 0, beers: 0, drinking: 0, drinkTotal: 1, bladder: 0, fx: {}, peeUntil: 0, caughtUntil: 0, doorCooldown: 0 };
+  return { id, name, look, map, x, y, dir: 0, moving: false, anim: 0, beers: 0, drinking: 0, drinkTotal: 1, niete: false, bladder: 0, fx: {}, peeUntil: 0, caughtUntil: 0, doorCooldown: 0 };
 }
 
 const round2 = (v: number) => Math.round(v * 100) / 100;

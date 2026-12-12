@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS } from './art';
+import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS, SPR_H, SPR_W } from './art';
 import { Game, ITEM_INFO, RULES } from './engine';
-import { MAPS } from './map';
+import { MAPS, NIETEN } from './map';
 import { FireNet, LocalNet, type Net } from './net';
 import { render } from './render';
 import './pfingsten.css';
@@ -73,7 +73,9 @@ function Sprite({ look, dir, frame = 0, scale = 5, drinking = false }: { look: L
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.drawImage(avatarSprite(look, dir, frame, drinking), 0, 0, c.width, c.height);
   }, [look.g, look.flower, look.hair, look.skin, dir, frame, drinking]);
-  return <canvas ref={ref} width={18 * scale} height={30 * scale} class="pf-sprite" />;
+  // Scharf auf jedem Display: Canvas in Gerätepixeln, Anzeige in CSS-Pixeln
+  const n = Math.max(1, Math.round((scale * (window.devicePixelRatio || 1)) / 2));
+  return <canvas ref={ref} width={SPR_W * n} height={SPR_H * n} style={{ width: (SPR_W / 2) * scale + 'px', height: (SPR_H / 2) * scale + 'px' }} class="pf-sprite" />;
 }
 
 function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: Profile) => void; onStart: (net: Net, bots: number) => void }) {
@@ -121,9 +123,10 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
           <div class="pf-seg">
             <button class={look.g === 'm' ? 'on' : ''} onClick={() => setLook({ g: 'm' })}>Gildebruder</button>
             <button class={look.g === 'w' ? 'on' : ''} onClick={() => setLook({ g: 'w' })}>Festdame</button>
+            <button class={look.g === 'o' ? 'on' : ''} onClick={() => setLook({ g: 'o' })}>Offizier</button>
           </div>
         </div>
-        <Swatches label="Blumen am Zylinder" colors={FLOWERS} value={look.flower} onPick={(i) => setLook({ flower: i })} />
+        <Swatches label={look.g === 'o' ? 'Blume an der Mütze' : 'Blumen am Zylinder'} colors={FLOWERS} value={look.flower} onPick={(i) => setLook({ flower: i })} />
         <Swatches label="Haare" colors={HAIRS} value={look.hair} onPick={(i) => setLook({ hair: i })} />
         <Swatches label="Haut" colors={SKINS} value={look.skin} onPick={(i) => setLook({ skin: i })} />
       </div>
@@ -146,7 +149,7 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
 
       <div class="card pf-help">
         <span class="label">Spezials</span>
-        {(Object.keys(ITEM_INFO) as (keyof typeof ITEM_INFO)[]).map((k) => (
+        {(Object.keys(ITEM_INFO) as (keyof typeof ITEM_INFO)[]).filter((k) => !NIETEN.includes(k)).map((k) => (
           <p key={k}>
             <b>
               {ITEM_INFO[k].emoji} {ITEM_INFO[k].name}
@@ -154,6 +157,9 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
             {where[k]} {ITEM_INFO[k].text}.
           </p>
         ))}
+        <p>
+          <b>💧🥤🍊 Nieten</b> Wasser, Cola und Fanta stehen zwischen den Bieren. Austrinken kostet Zeit und füllt die Blase, zählt aber nicht.
+        </p>
         <p>
           <b>🚻 Pinkelpause</b> Nach {RULES.bladder} Bier ist die Blase voll. Erst nach dem Klo (Dixi am Gildeplatz oder WC drinnen) gibt es wieder Bier.
         </p>
@@ -173,6 +179,9 @@ const where: Record<keyof typeof ITEM_INFO, string> = {
   charly: 'Selten, nur bei Wirt Thuns in der Brasserie.',
   mett: 'Im Festzelt und im Ratskeller.',
   runde: 'Am Tresen im Festzelt und im Ratskeller.',
+  wasser: 'Steht zwischen den Bieren.',
+  cola: 'Steht zwischen den Bieren.',
+  fanta: 'Steht zwischen den Bieren.',
 };
 
 function Swatches({ label, colors, value, onPick }: { label: string; colors: string[]; value: number; onPick: (i: number) => void }) {
