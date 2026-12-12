@@ -6,7 +6,7 @@ import { BUILDINGS, DOORS, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from 
 const statics = new Map<MapId, { v: number; c: HTMLCanvasElement }>();
 function staticOf(id: MapId) {
   let s = statics.get(id);
-  if (!s || (id === 'stadt' && s.v !== stadtVersion)) {
+  if (!s || s.v !== stadtVersion) {
     s = { v: stadtVersion, c: paintMap(MAPS[id]) };
     statics.set(id, s);
   }
@@ -23,8 +23,8 @@ function insideNpcs(map: MapId, t: number): { kind: NpcKind; x: number; y: numbe
   const fr = Math.floor(t / 180) % 2 ? 1 : 2;
   switch (map) {
     case 'brasserie': {
-      const p = pace(1.5, 11.5, 0.9);
-      return [{ kind: 'wirt', x: p.v, y: 2.75, dir: p.d, frame: fr }];
+      const p = pace(10.5, 13.5, 0.6);
+      return [{ kind: 'wirt', x: p.v, y: 7.9, dir: p.d, frame: fr }];
     }
     case 'zorbas':
       return [{ kind: 'koch', x: 3.5, y: 2.75, dir: 0, frame: 0 }];
@@ -33,17 +33,35 @@ function insideNpcs(map: MapId, t: number): { kind: NpcKind; x: number; y: numbe
       return [{ kind: 'wirt', x: p.v, y: 2.75, dir: p.d, frame: fr }];
     }
     case 'zelt': {
-      const p = pace(3.5, 12.5, 1.2);
+      const p = pace(11.5, 20.5, 1.1);
+      const q = pace(6.5, 11.5, 0.8);
       const bounce = Math.floor(t / 300) % 2;
       return [
-        { kind: 'wirt', x: 27, y: p.v, dir: p.d === 2 ? 0 : 3, frame: fr },
-        { kind: 'band', x: 12.5, y: 3.4, dir: 0, frame: bounce ? 1 : 0 },
-        { kind: 'band', x: 15, y: 3.2, dir: 0, frame: bounce ? 0 : 2 },
-        { kind: 'band', x: 17.5, y: 3.4, dir: 0, frame: bounce ? 2 : 0 },
+        { kind: 'wirt', x: p.v, y: 2.75, dir: p.d, frame: fr },
+        { kind: 'wirt', x: 29.5, y: q.v, dir: q.d === 2 ? 0 : 3, frame: fr },
+        { kind: 'band', x: 13, y: 18.2, dir: 3, frame: bounce ? 1 : 0 },
+        { kind: 'band', x: 15.5, y: 18, dir: 3, frame: bounce ? 0 : 2 },
+        { kind: 'band', x: 18, y: 18.2, dir: 3, frame: bounce ? 2 : 0 },
       ];
     }
-    default:
-      return [];
+    default: {
+      // Eigener Innenraum: Wirt läuft hinter dem Tresen auf und ab
+      const m = MAPS[map];
+      if (!m || m.style === 'stadt') return [];
+      let best = -1;
+      let row = 0;
+      m.tiles.forEach((r, y) => {
+        const n = r.filter((c) => c === '_').length;
+        if (n > best) {
+          best = n;
+          row = y;
+        }
+      });
+      if (best < 2) return [];
+      const xs = m.tiles[row].map((c, x) => (c === '_' ? x : -1)).filter((x) => x >= 0);
+      const p = pace(xs[0] + 0.5, xs[xs.length - 1] + 0.5, 0.8);
+      return [{ kind: 'wirt', x: p.v, y: row + 0.75, dir: p.d, frame: fr }];
+    }
   }
 }
 

@@ -6,7 +6,7 @@ const ACTIVE = 'gildehausen.karteAktiv';
 
 export function normalizeMap(d: StadtData): StadtData {
   // Firebase lässt leere Listen weg
-  return { ...d, items: d.items ?? [], patrol: d.patrol ?? [], buildings: d.buildings ?? [] };
+  return { ...d, items: d.items ?? [], patrol: d.patrol ?? [], buildings: d.buildings ?? [], interiors: (d.interiors ?? []).map((i) => ({ ...i, items: i.items ?? [] })) };
 }
 
 export function loadCustomMap(onlyIfActive = false): StadtData | null {

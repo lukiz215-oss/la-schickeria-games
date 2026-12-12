@@ -23,7 +23,9 @@ const PALETTE: { c: string; name: string; color: string }[] = [
   { c: 'W', name: 'Wasser', color: '#2f6f9a' },
   { c: 'T', name: 'Baum', color: '#2c6a2c' },
   { c: 'X', name: 'Schirm-Tisch', color: '#2563a8' },
-  { c: 'U', name: 'Brunnen (2×2)', color: '#3f8fc4' },
+  { c: 'U', name: 'Marktpumpe (2×2)', color: '#3f8fc4' },
+  { c: 'M', name: 'Gildebaum', color: '#f4f1ea' },
+  { c: 'J', name: 'Fahnenmast', color: '#c8102e' },
   { c: 'K', name: 'Dixi-Klo', color: '#163a8a' },
   { c: 'C', name: 'Auto (2 hoch)', color: '#c62828' },
 ];
@@ -33,6 +35,7 @@ const STYLES: { id: Building['style']; name: string }[] = [
   { id: 'brasserie', name: 'Brasserie (grün, Gold)' },
   { id: 'zorbas', name: 'Zorbas (weiß, blau)' },
   { id: 'rathaus', name: 'Rathaus (Treppengiebel)' },
+  { id: 'neuesrathaus', name: 'Neues Rathaus (Klinker, Glas)' },
   { id: 'zelt', name: 'Festzelt' },
   { id: 'kino', name: 'Kino' },
   { id: 'fischbude', name: 'Fischbude' },
