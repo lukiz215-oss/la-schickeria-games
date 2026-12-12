@@ -39,6 +39,7 @@ const STYLES: { id: Building['style']; name: string }[] = [
   { id: 'zelt', name: 'Festzelt' },
   { id: 'kino', name: 'Kino' },
   { id: 'fischbude', name: 'Fischbude' },
+  { id: 'bude', name: 'Jahrmarktsbude' },
 ];
 
 const ITEM_KINDS = Object.keys(ITEM_INFO) as ItemKind[];

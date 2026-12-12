@@ -43,10 +43,12 @@ export interface Door {
   b: number;
 }
 
+export type BoothGame = 'dosen' | 'schiessen';
+
 export interface Building {
   id: string;
   name: string;
-  style: 'brasserie' | 'zorbas' | 'rathaus' | 'neuesrathaus' | 'zelt' | 'kino' | 'fischbude' | 'lokal';
+  style: 'brasserie' | 'zorbas' | 'rathaus' | 'neuesrathaus' | 'zelt' | 'kino' | 'fischbude' | 'bude' | 'lokal';
   x: number;
   y: number;
   w: number;
@@ -58,6 +60,8 @@ export interface Building {
   interior?: MapId;
   /** Eigenes Aussehen, im Editor aus Fotos entworfen; ersetzt dann die Stilvorlage */
   look?: BuildingLook;
+  /** Jahrmarktsbude mit Mini-Spiel (Stil „bude“); gespielt wird vorn an der Tür-Kachel */
+  game?: BoothGame;
 }
 
 export interface BuildingLook {
@@ -137,6 +141,8 @@ export interface StadtData {
   items: StadtItem[];
   /** Runde der Ordnungsamt-Streife (Kachelkoordinaten, geschlossene Schleife) */
   patrol: [number, number][];
+  /** Weg des Spielmannszugs (offener Weg, Kachelkoordinaten); fehlt er, nimmt der Zug die Streifenrunde */
+  parade?: [number, number][];
   /** Eigene Innenräume, auf die Gebäude per `interior` verweisen können */
   interiors?: CustomInterior[];
 }
@@ -351,6 +357,7 @@ export function setStadt(d: StadtData) {
   MAPS.stadt = { id: 'stadt', name: 'Wildeshausen', w: d.w, h: d.h, tiles, spawn: { x: d.spawn.x + 0.5, y: d.spawn.y + 0.5 }, zoom: 1, style: 'stadt', wc: wcSpots(tiles) };
   SLOTS.splice(0, SLOTS.length, ...buildSlots(d));
   PATROL.splice(0, PATROL.length, ...d.patrol.map(([x, y]) => [x + 0.5, y + 0.5] as [number, number]));
+  PARADE.splice(0, PARADE.length, ...(d.parade?.length ? d.parade : d.patrol).map(([x, y]) => [x + 0.5, y + 0.5] as [number, number]));
   segLens = PATROL.map((p, i) => {
     const q = PATROL[(i + 1) % PATROL.length];
     return Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -572,6 +579,8 @@ export const SLOTS: Slot[] = [];
 /* ------------------------------------------------------------------ */
 
 export const PATROL: [number, number][] = [];
+/** Weg des Spielmannszugs in Kachelmitten */
+export const PARADE: [number, number][] = [];
 let segLens: number[] = [];
 export let PATROL_LEN = 1;
 

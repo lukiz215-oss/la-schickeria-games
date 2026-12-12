@@ -686,6 +686,41 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
       }
       break;
     }
+    case 'bude': {
+      // Jahrmarktsbude: gestreiftes Dach, Tresen, Dosen oder Scheiben dahinter
+      const dosen = b.game === 'dosen';
+      const c1 = dosen ? '#c8102e' : '#1d6f42';
+      R(ctx, X, Y, W, 16, '#f4f1ea');
+      for (let k = 0; k < W; k += 8) R(ctx, X + k, Y, 4, 16, c1);
+      for (let k = 0; k < W; k += 8) {
+        ctx.fillStyle = (k / 8) % 2 ? '#f4f1ea' : c1;
+        ctx.beginPath();
+        ctx.moveTo(X + k, Y + 16);
+        ctx.lineTo(X + k + 8, Y + 16);
+        ctx.lineTo(X + k + 4, Y + 20);
+        ctx.fill();
+      }
+      R(ctx, X, Y + 20, W, 12, '#3a2416');
+      // Ware im Dunkeln der Bude
+      if (dosen) {
+        const cols = ['#c8102e', '#ffd23f', '#4dabf7'];
+        for (let i = 0; i < 6; i++) {
+          const row = i < 3 ? 0 : i < 5 ? 1 : 2;
+          const idx = i < 3 ? i : i < 5 ? i - 3 : 0;
+          R(ctx, X + W / 2 - 9 + idx * 6 + row * 3, Y + 25 - row * 4, 5, 4, cols[i % 3]);
+        }
+      } else {
+        for (let i = 0; i < 4; i++) {
+          const cx = X + 7 + i * ((W - 14) / 3);
+          R(ctx, cx - 3, Y + 21, 6, 6, '#f4f1ea');
+          R(ctx, cx - 2, Y + 22, 4, 4, '#c8102e');
+          R(ctx, cx - 1, Y + 23, 2, 2, '#f4f1ea');
+        }
+      }
+      R(ctx, X, Y + 28, W, 4, '#c99a5a');
+      R(ctx, X, Y + 28, W, 1, '#e0b878');
+      break;
+    }
   }
 }
 
@@ -1684,13 +1719,14 @@ export function avatarSprite(l: Look, dir: number, frame: number, holding: boole
   return cached(`a${l.g}${l.flower}${l.hair}${l.skin}-${dir}-${frame}-${holding ? 1 : 0}`, () => person(lookPerson(l), dir, frame, holding));
 }
 
-export type NpcKind = 'ordnung' | 'wirt' | 'koch' | 'band';
+export type NpcKind = 'ordnung' | 'wirt' | 'koch' | 'band' | 'spielmann';
 
 const NPCS: Record<NpcKind, Person> = {
   ordnung: { skin: SKINS[0], hair: HAIRS[1], hairStyle: 'short', hat: 'kappe', hatColor: '#1f2d4d', top: 'jacke', coat: '#1f2d4d', shirt: '#9fb3d1', legs: '#1a2540', shoes: '#0a0a0a', vest: '#d7f03a' },
   wirt: { skin: SKINS[1], hair: HAIRS[0], hairStyle: 'short', hat: 'none', hatColor: '#000', top: 'hemd', coat: '#f4f4f4', shirt: '#f4f4f4', legs: '#141418', shoes: '#0a0a0a', apron: '#1a1a1a' },
   koch: { skin: SKINS[2], hair: HAIRS[0], hairStyle: 'short', hat: 'koch', hatColor: '#fff', top: 'hemd', coat: '#f4f4f4', shirt: '#f4f4f4', legs: '#3a3a3a', shoes: '#0a0a0a', apron: '#2563a8' },
   band: { skin: SKINS[0], hair: HAIRS[2], hairStyle: 'short', hat: 'kappe', hatColor: '#1a1a1a', top: 'landsknecht', coat: '#c8102e', shirt: '#ffd23f', legs: '#ffd23f', shoes: '#0a0a0a', stripe: '#ffd23f' },
+  spielmann: { skin: SKINS[1], hair: HAIRS[1], hairStyle: 'short', hat: 'kappe', hatColor: '#c8102e', top: 'uniform', coat: '#1f2d4d', shirt: '#f4f4f2', legs: '#f4f4f2', shoes: '#0a0a0a' },
 };
 
 export function npcSprite(kind: NpcKind, dir: number, frame: number) {
