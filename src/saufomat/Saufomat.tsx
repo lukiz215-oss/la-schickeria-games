@@ -36,7 +36,7 @@ export function Saufomat() {
   useEffect(() => {
     const meta = document.querySelector('meta[name=theme-color]');
     const prev = meta?.getAttribute('content');
-    meta?.setAttribute('content', '#f5f5f7');
+    meta?.setAttribute('content', '#000000');
     const title = document.title;
     document.title = 'La Schickeria Saufomat';
     return () => {
@@ -122,7 +122,7 @@ export function Saufomat() {
   }
 
   return (
-    <main class={`sf sf-${phase} sf-apple sf-d-alu`}>
+    <main class={`sf sf-${phase} sf-apple sf-d-midnight`}>
       <Schnee />
       <nav class="sf-nav">
         <button type="button" onClick={tonUmschalten} aria-label={ton ? 'Ton aus' : 'Ton an'}>{ton ? '🔊' : '🔇'}</button>

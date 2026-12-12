@@ -1,6 +1,6 @@
-/* Saufomat-Design „Aluminium“ im Apple-Stil (von Lukas gewählt).
+/* Saufomat-Design „Midnight“ im Apple-Stil (von Lukas gewählt): schwarzes Titan mit Goldlinien.
    .sf-apple setzt die Formensprache (klare Flächen, große Radien, SF-Schrift, keine Kirmes-Deko) über die Grundform aus saufomat.css,
-   .sf-d-alu liefert Material und Farben. */
+   .sf-d-midnight liefert Material und Farben. */
 
 .sf-apple {
   --a-bg: #000;
@@ -123,28 +123,33 @@
 /* Navigation passend */
 .sf-apple .sf-nav a, .sf-apple .sf-nav button { background: #78788033; border-color: transparent; }
 
-/* ============ 1) Aluminium: hell, gebürstetes Alu, Space-Grau-Glas, rotes Akzent ============ */
-.sf-d-alu {
-  --a-bg: radial-gradient(ellipse at 50% 0%, #ffffff 0%, #f5f5f7 45%, #e3e3e8 100%);
-  --a-body: linear-gradient(180deg, #fbfbfd 0%, #e8e8ed 100%);
-  --a-body-2: linear-gradient(180deg, #f2f2f5, #e4e4e9);
-  --a-edge: #00000014;
-  --a-text: #1d1d1f;
-  --a-text-2: #6e6e73;
-  --a-frame: #1d1d1f;
-  --a-cell: linear-gradient(180deg, #f2f2f4 0%, #ffffff 35%, #ffffff 65%, #f2f2f4 100%);
-  --a-cell-text: #1d1d1f;
-  --a-accent: #e30b2e;
-  --a-lcd: #1d1d1f;
-  --a-lcd-text: #f5f5f7;
-  --a-track: linear-gradient(90deg, #d2d2d7, #f5f5f7 50%, #d2d2d7);
-  --a-knob: radial-gradient(circle at 34% 28%, #ff8a9b 0%, #ff2d48 22%, #d0021b 60%, #8a0012 100%);
-  --a-shadow: 0 1.4em 2.6em #00000026, 0 0.2em 0.5em #00000014;
+/* ============ Midnight: schwarzes Titan mit feinen Goldlinien, passend zum Schickeria-Logo ============ */
+.sf-d-midnight {
+  --a-bg: radial-gradient(ellipse at 50% -10%, #3a2d12 0%, #0b0a08 45%, #000 100%);
+  --a-body: linear-gradient(180deg, #1c1c1e 0%, #0f0f10 100%);
+  --a-body-2: #0a0a0b;
+  --a-edge: #e9c46a40;
+  --a-text: #f5f5f7;
+  --a-text-2: #c9a95c;
+  --a-frame: #000;
+  --a-cell: linear-gradient(180deg, #0c0c0d 0%, #161618 50%, #0c0c0d 100%);
+  --a-cell-text: #f5f5f7;
+  --a-accent: #e9c46a;
+  --a-lcd: #000;
+  --a-lcd-text: #f6dfa0;
+  --a-track: linear-gradient(90deg, #121213, #262628 50%, #121213);
+  --a-knob: radial-gradient(circle at 34% 28%, #fff6d6 0%, #f6dfa0 18%, #e9c46a 45%, #a8873a 80%, #5e4a1c 100%);
+  --a-shadow: 0 1.6em 3.4em #000, 0 0 4em #e9c46a14;
 }
-.sf-d-alu .sf-machine::before { background-image: repeating-linear-gradient(90deg, #ffffff00 0 2px, #0000000a 2px 3px), var(--a-body); }
-.sf-d-alu .sf-dome-gloss { background: linear-gradient(180deg, #ffffffcc, #fff0 35%); }
-.sf-d-alu .sf-logo { filter: brightness(0.42) sepia(0.6) saturate(1.4) drop-shadow(0 1px 0 #fff); }
-.sf-d-alu .sf-snow i { background: #b8b8c0; opacity: 0.5; }
-.sf-d-alu .sf-hicks { color: #1d1d1f; background: #fff; border-color: #0000001a; }
-.sf-d-alu .sf-nav a, .sf-d-alu .sf-nav button { color: #1d1d1f; background: #0000000d; }
-.sf-d-alu .sf-lever-rod { background: linear-gradient(90deg, #aeaeb2, #ffffff 45%, #c7c7cc); }
+.sf-d-midnight .sf-title {
+  background: linear-gradient(180deg, #fff6d6 0%, #f6dfa0 35%, #e9c46a 60%, #a8873a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.sf-d-midnight .sf-cell { border-top-color: #ffffff0f; }
+.sf-d-midnight .sf-glass { background: linear-gradient(180deg, #000d 0%, #0004 24%, #0000 38%, #0000 62%, #0004 76%, #000d 100%); }
+.sf-d-midnight .sf-lever-rod { background: linear-gradient(90deg, #5e4a1c, #f6dfa0 45%, #a8873a); }
+.sf-d-midnight .sf-lever-hub { background: radial-gradient(circle at 35% 30%, #fff6d6, #e9c46a 55%, #5e4a1c); }
+.sf-d-midnight .sf-lcd { text-shadow: 0 0 1em #e9c46a55; }
+.sf-d-midnight .sf-snow i { background: #f6dfa0; opacity: 0.25; }
