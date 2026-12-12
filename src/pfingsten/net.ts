@@ -35,6 +35,12 @@ export interface RemotePlayer {
   b: number;
   h: 0 | 1;
   t: number;
+  /** Einhaken: q = Anfrage an, c = eingehakt mit, no = Anfrage abgelehnt von */
+  q?: string;
+  c?: string;
+  no?: string;
+  /** wann zuletzt selbst gesteuert (Serverzeit): wer zuletzt gelaufen ist, führt */
+  li?: number;
 }
 
 export interface Meta {

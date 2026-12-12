@@ -4,7 +4,7 @@ import { Game, ITEM_INFO, RULES } from './engine';
 import { DEFAULT_STADT, MAPS, NIETEN, setStadt } from './map';
 import { isCustomMapActive, loadCustomMap, setCustomMapActive } from './custom-map';
 import { FireNet, LocalNet, type Net } from './net';
-import { render } from './render';
+import { render, renderOverview, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from './render';
 import { type Bubble, Voice } from './voice';
 import './pfingsten.css';
 
@@ -256,7 +256,14 @@ interface Hud {
   players: { name: string; beers: number; me: boolean }[];
   standings: Game['standings'];
   drinking: boolean;
+  couple: { with: { id: string; name: string } | null; req: { id: string; name: string } | null; incoming: { id: string; name: string }[]; nearby: { id: string; name: string }[] };
 }
+
+const ZOOM_KEY = 'gildehausen.zoom';
+const loadZoom = () => {
+  const z = parseFloat(localStorage.getItem(ZOOM_KEY) ?? '');
+  return z >= ZOOM_MIN && z <= ZOOM_MAX ? z : ZOOM_DEFAULT;
+};
 
 function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; profile: Profile; onExit: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -267,6 +274,20 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
   const [bubbles, setBubbles] = useState<Bubble[] | null>(null);
   const [voiceErr, setVoiceErr] = useState('');
   const isHost = !net.online || net.meta.host === net.uid;
+  const zoomRef = useRef(loadZoom());
+  const [zoom, setZoomState] = useState(zoomRef.current);
+  const overviewRef = useRef(false);
+  const [overview, setOverviewState] = useState(false);
+  const setZoom = (z: number) => {
+    const v = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(z * 100) / 100));
+    zoomRef.current = v;
+    setZoomState(v);
+    localStorage.setItem(ZOOM_KEY, String(v));
+  };
+  const setOverview = (on: boolean) => {
+    overviewRef.current = on;
+    setOverviewState(on);
+  };
 
   useEffect(() => {
     const game = new Game(net, { name: profile.name.trim(), look: profile.look }, { bots });
@@ -303,6 +324,13 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
 
     const dpr = () => canvas.width / canvas.clientWidth;
     const down = (e: PointerEvent) => {
+      // Mobilgeräte geben Ton erst nach einer Berührung frei
+      const room = voiceRef.current?.room;
+      if (room && !room.canPlaybackAudio) room.startAudio().catch(() => undefined);
+      if (overviewRef.current) {
+        setOverview(false);
+        return;
+      }
       if (joy) return;
       canvas.setPointerCapture(e.pointerId);
       const r = canvas.getBoundingClientRect();
@@ -329,6 +357,11 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setZoom(zoomRef.current * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
+    };
+    canvas.addEventListener('wheel', wheel, { passive: false });
 
     const loop = (t: number) => {
       const dt = Math.min(50, t - last);
@@ -344,7 +377,8 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
         iy = joy.y;
       }
       game.update(dt, { x: ix, y: iy });
-      render(ctx, game, { W: canvas.width, H: canvas.height, dpr: dpr(), joy });
+      if (overviewRef.current) renderOverview(ctx, game, canvas.width, canvas.height, dpr());
+      else render(ctx, game, { W: canvas.width, H: canvas.height, dpr: dpr(), joy, zoom: zoomRef.current });
 
       const place = MAPS[game.self.map].name;
       if (place !== lastPlace) {
@@ -360,6 +394,8 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
           const me = game.self;
           const dist = new Map<string, number>();
           for (const o of game.remoteActors()) if (o.map === me.map) dist.set(o.id, Math.hypot(o.x - me.x, o.y - me.y));
+          // Eingehakt: immer verbunden und voll zu hören, auch in verschiedenen Räumen
+          if (game.couple.with) dist.set(game.couple.with, 0);
           v.update(dist);
         }
       }
@@ -458,6 +494,19 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               </div>
             ))}
           </div>
+          <div class="pf-zoom">
+            <button onClick={() => setZoom(zoom * 1.2)} aria-label="Näher ran" disabled={overview || zoom >= ZOOM_MAX}>
+              ＋
+            </button>
+            <button onClick={() => setZoom(zoom / 1.2)} aria-label="Weiter weg" disabled={overview || zoom <= ZOOM_MIN}>
+              －
+            </button>
+            <button class={overview ? 'on' : ''} onClick={() => setOverview(!overview)} aria-label="Übersichtskarte">
+              🗺️
+            </button>
+          </div>
+          {overview && <div class="pf-overview-hint">Übersicht · Tippen schließt</div>}
+          <CoupleBar c={hud.couple} game={gameRef.current!} online={net.online} />
           {net.online && Voice.available() && (
             <div class="pf-voice">
               {bubbles && (
@@ -509,14 +558,63 @@ function VideoBubble({ b }: { b: Bubble }) {
     const el = ref.current;
     if (!el || !b.video) return;
     b.video.attach(el);
+    el.play().catch(() => undefined);
     return () => {
       b.video?.detach(el);
     };
   }, [b.video]);
   return (
     <div class={`pf-bubble ${b.speaking ? 'speaking' : ''} ${b.me ? 'me' : ''}`}>
-      {b.video ? <video ref={ref} autoPlay playsInline muted={b.me} /> : <span class="pf-bubble-empty">{b.name.slice(0, 1)}</span>}
+      {b.video ? <video ref={ref} autoPlay playsInline muted /> : <span class="pf-bubble-empty">{b.name.slice(0, 1)}</span>}
       <small>{b.name}</small>
+    </div>
+  );
+}
+
+function CoupleBar({ c, game, online }: { c: Hud['couple']; game: Game; online: boolean }) {
+  if (c.incoming.length) {
+    const p = c.incoming[0];
+    return (
+      <div class="pf-couple ask">
+        <span>
+          🔗 <b>{p.name}</b> möchte sich bei dir einhaken
+        </span>
+        <button class="btn gold small" onClick={() => game.acceptCouple(p.id)}>
+          Einhaken
+        </button>
+        <button class="btn grey small" onClick={() => game.declineCouple(p.id)}>
+          Nein
+        </button>
+      </div>
+    );
+  }
+  if (c.with)
+    return (
+      <div class="pf-couple">
+        <span>
+          🔗 Eingehakt mit <b>{c.with.name}</b>
+        </span>
+        <button class="btn grey small" onClick={() => game.releaseCouple()}>
+          Lösen
+        </button>
+      </div>
+    );
+  if (c.req)
+    return (
+      <div class="pf-couple">
+        <span>Warte auf {c.req.name} …</span>
+        <button class="btn grey small" onClick={() => game.cancelCouple()}>
+          Abbrechen
+        </button>
+      </div>
+    );
+  const near = c.nearby[0];
+  if (!near) return null;
+  return (
+    <div class="pf-couple">
+      <button class="btn gold small" onClick={() => game.requestCouple(near.id)} title={online ? 'Zusammen laufen und euch überall hören' : 'Zusammen laufen'}>
+        🔗 Bei {near.name} einhaken
+      </button>
     </div>
   );
 }
@@ -538,7 +636,9 @@ function makeHud(g: Game): Hud {
     if (until && until > now) fx.push({ emoji: emo[k], left: Math.ceil((until - now) / 1000) });
   }
   const players = [g.self, ...g.bots, ...g.remoteActors()].map((a) => ({ name: a.name, beers: a.beers, me: a === g.self })).sort((a, b) => b.beers - a.beers);
-  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, players, standings: g.standings, drinking: g.self.drinking > 0 };
+  const name = (id: string | null) => (id ? { id, name: g.net.others.get(id)?.n ?? g.bots.find((b) => b.id === id)?.name ?? '?' } : null);
+  const couple = { with: name(g.couple.with), req: name(g.couple.req), incoming: g.incomingCouple(), nearby: g.couple.with ? [] : g.nearbyForCouple() };
+  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, players, standings: g.standings, drinking: g.self.drinking > 0, couple };
 }
 
 function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullable<Game['standings']>; isHost: boolean; onAgain: () => void; onClose: () => void }) {

@@ -124,3 +124,17 @@
 .ed-side label.ed-color { flex-direction: row; align-items: center; gap: 6px; }
 .ed-side label.ed-check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
 .ed-side input[type='color'] { width: 28px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; flex: none; }
+
+/* Zoom und Übersichtskarte */
+.pf-zoom { position: absolute; left: 10px; top: 42%; display: flex; flex-direction: column; gap: 8px; }
+.pf-zoom button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 20px; cursor: pointer; }
+.pf-zoom button:disabled { opacity: 0.35; }
+.pf-zoom button.on { background: var(--gold); }
+.pf-overview-hint { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 50px); left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.7); border-radius: 999px; padding: 6px 14px; font-size: 13px; pointer-events: none; }
+
+/* Einhaken */
+.pf-couple { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(24px, env(safe-area-inset-bottom)) + 64px); display: flex; align-items: center; gap: 8px; background: rgba(0, 0, 0, 0.7); border-radius: 999px; padding: 6px 6px 6px 14px; font-size: 14px; max-width: calc(100vw - 24px); width: max-content; flex-wrap: wrap; justify-content: center; }
+.pf-couple:has(> button:only-child) { padding: 0; background: none; }
+.pf-couple.ask { border: 1px solid var(--gold); border-radius: 18px; padding: 10px; }
+.pf-couple.ask > span { flex-basis: 100%; text-align: center; }
+.pf-couple .btn.small { width: auto; padding: 8px 14px; }

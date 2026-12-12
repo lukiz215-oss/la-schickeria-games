@@ -4,7 +4,7 @@
  */
 import type { Look } from './art';
 import { bfs, DOORS, type ItemKind, MAPS, NIETEN, type MapId, PATROL_LEN, patrolAt, pathTo, SLOTS, type Slot, tileAt, walkable } from './map';
-import type { GameEvent, LocalNet, Net } from './net';
+import type { GameEvent, LocalNet, Net, RemotePlayer } from './net';
 
 export const RULES = {
   speed: 4.2, // Kacheln pro Sekunde
@@ -26,6 +26,9 @@ export const RULES = {
   patrolSpeed: 2.3,
   patrolCount: 2,
   caughtCooldown: 6000,
+  coupleNear: 2.5, // so nah muss man stehen, um sich einzuhaken
+  coupleFollow: 1.3, // ab diesem Abstand läuft der Eingehakte hinterher
+  coupleMax: 3, // weiter auseinander geht es nicht
   roundMs: 5 * 60 * 1000,
 };
 
@@ -157,13 +160,184 @@ export class Game {
   update(dt: number, input: { x: number; y: number }) {
     const now = this.now();
     this.updateRound(now);
-    this.step(this.self, input, dt, now, RULES.speed);
-    for (const b of this.bots) this.step(b, this.botInput(b, now, dt), dt, now, RULES.botSpeed);
+    this.updateCouple();
+    if (Math.hypot(input.x, input.y) > 0.15) this.lastInput = now;
+    const partner = this.partner();
+    const inp = partner ? this.coupledInput(this.self, partner, input) : input;
+    this.step(this.self, inp, dt, now, RULES.speed);
+    for (const b of this.bots) {
+      const hooked = this.couple.with === b.id;
+      this.step(b, hooked ? this.coupledInput(b, this.self, { x: 0, y: 0 }) : this.botInput(b, now, dt), dt, now, hooked ? RULES.speed * 1.1 : RULES.botSpeed);
+    }
     this.patrol(now);
     this.smoothRemotes(dt);
     this.toasts = this.toasts.filter((t) => t.until > Date.now());
     const s = this.self;
-    this.net.push({ n: s.name, l: s.look, m: s.map, x: round2(s.x), y: round2(s.y), d: s.dir, mv: s.moving ? 1 : 0, b: s.beers, h: s.drinking > 0 ? 1 : 0, t: now });
+    const c = this.couple;
+    const msg: RemotePlayer = { n: s.name, l: s.look, m: s.map, x: round2(s.x), y: round2(s.y), d: s.dir, mv: s.moving ? 1 : 0, b: s.beers, h: s.drinking > 0 ? 1 : 0, t: now };
+    // Firebase mag kein undefined: nur gesetzte Felder mitschicken
+    if (c.req) msg.q = c.req;
+    if (c.with && !this.isBot(c.with)) msg.c = c.with;
+    if (c.no && c.noUntil > Date.now()) msg.no = c.no;
+    if (c.with) msg.li = this.lastInput;
+    this.net.push(msg);
+  }
+
+  /* ------------------------------------------------------------ */
+  /* Einhaken: zwei Spieler laufen zusammen und bleiben im Video-Chat */
+  /* ------------------------------------------------------------ */
+
+  private lastInput = 0;
+  couple = { req: null as string | null, with: null as string | null, since: 0, no: null as string | null, noUntil: 0 };
+  private follow = { key: '', at: 0, path: [] as { x: number; y: number }[] };
+
+  private isBot(id: string) {
+    return this.bots.some((b) => b.id === id);
+  }
+  private nameOf(id: string) {
+    return this.net.others.get(id)?.n ?? this.bots.find((b) => b.id === id)?.name ?? '?';
+  }
+
+  /** Die Figur, mit der man eingehakt ist (andere Spieler geglättet). */
+  partner(): Actor | null {
+    const id = this.couple.with;
+    if (!id) return null;
+    return this.bots.find((b) => b.id === id) ?? this.remoteActors().find((a) => a.id === id) ?? null;
+  }
+
+  /** Mitspieler in der Nähe, bei denen man sich einhaken kann. */
+  nearbyForCouple(): { id: string; name: string }[] {
+    const me = this.self;
+    return [...this.bots, ...this.remoteActors()]
+      .filter((a) => a.map === me.map && a.id !== this.couple.with && Math.hypot(a.x - me.x, a.y - me.y) <= RULES.coupleNear)
+      .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))
+      .map((a) => ({ id: a.id, name: a.name }));
+  }
+
+  /** Wer gerade fragt, ob er sich bei mir einhaken darf. */
+  incomingCouple(): { id: string; name: string }[] {
+    if (this.couple.with) return [];
+    const out: { id: string; name: string }[] = [];
+    for (const [id, p] of this.net.others) if (p.q === this.net.uid && !(this.couple.no === id && this.couple.noUntil > Date.now())) out.push({ id, name: p.n });
+    return out;
+  }
+
+  requestCouple(id: string) {
+    if (this.isBot(id)) {
+      this.hook(id);
+      return;
+    }
+    const p = this.net.others.get(id);
+    if (p?.q === this.net.uid) return this.hook(id); // fragt schon selbst: direkt einhaken
+    this.couple.req = id;
+  }
+  cancelCouple() {
+    this.couple.req = null;
+  }
+  acceptCouple(id: string) {
+    this.hook(id);
+  }
+  declineCouple(id: string) {
+    this.couple.no = id;
+    this.couple.noUntil = Date.now() + 6000;
+  }
+  releaseCouple() {
+    if (!this.couple.with) return;
+    this.toast('Ausgehakt', `Du läufst wieder allein`, '👋');
+    this.couple.with = null;
+    this.couple.req = null;
+  }
+  private hook(id: string) {
+    this.couple.with = id;
+    this.couple.req = null;
+    this.couple.since = Date.now();
+    this.follow.key = '';
+    this.toast(`Eingehakt mit ${this.nameOf(id)}`, 'Ihr lauft zusammen und hört euch überall', '🔗');
+  }
+
+  private updateCouple() {
+    const c = this.couple;
+    const me = this.net.uid;
+    if (c.req) {
+      const p = this.net.others.get(c.req);
+      if (!p) c.req = null;
+      else if (p.c === me || p.q === me) this.hook(c.req);
+      else if (p.no === me) {
+        this.toast(`${p.n} möchte gerade nicht`, undefined, '🙅');
+        c.req = null;
+      }
+    }
+    if (c.with && !this.isBot(c.with)) {
+      const p = this.net.others.get(c.with);
+      // Der andere hat sich gelöst (kurze Schonfrist, bis seine Antwort durchs Netz ist)
+      if (!p || (p.c !== me && Date.now() - c.since > 4000)) {
+        this.toast(p ? `${p.n} hat sich ausgehakt` : 'Ausgehakt', undefined, '👋');
+        c.with = null;
+      }
+    }
+    if (c.with && this.isBot(c.with) && !this.bots.some((b) => b.id === c.with)) c.with = null;
+  }
+
+  /** Steuerung, wenn man eingehakt ist: Wer selbst nicht steuert, läuft dem anderen hinterher. */
+  private coupledInput(a: Actor, p: Actor, input: { x: number; y: number }) {
+    const len = Math.hypot(input.x, input.y);
+    // Wer zuletzt selbst gelaufen ist, führt; der andere läuft hinterher (Bots folgen immer)
+    const leads = a === this.self && p.remote && (this.net.others.get(p.id)?.li ?? 0) < this.lastInput;
+    if (p.map === a.map) {
+      const dx = a.x - p.x;
+      const dy = a.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (len > 0.15) {
+        // selbst steuern, aber nicht weiter weg als erlaubt
+        if (d > RULES.coupleMax) {
+          const dot = (input.x * dx + input.y * dy) / d;
+          if (dot > 0) return { x: input.x - (dot * dx) / d, y: input.y - (dot * dy) / d };
+        }
+        return input;
+      }
+      if (d <= RULES.coupleFollow || (leads && d <= RULES.coupleMax)) return { x: 0, y: 0 };
+      return this.walkTo(a, Math.floor(p.x), Math.floor(p.y), p.x, p.y);
+    }
+    if (len > 0.15 || leads) return input;
+    // Der andere ist drinnen oder draußen: durch die passende Tür hinterher
+    const map = MAPS[a.map];
+    if (a.map === 'stadt') {
+      const door = DOORS.find((d) => d.to === p.map);
+      if (door) return this.walkTo(a, door.x, door.y);
+    } else {
+      for (let y = map.h - 1; y >= 0; y--) {
+        const x = map.tiles[y].indexOf('E');
+        if (x >= 0) return this.walkTo(a, x, y);
+      }
+    }
+    return { x: 0, y: 0 };
+  }
+
+  /** Auf kürzestem Weg zu einer Kachel laufen (Weg wird gelegentlich neu berechnet). */
+  private walkTo(a: Actor, tx: number, ty: number, fx = tx + 0.5, fy = ty + 0.5) {
+    const map = MAPS[a.map];
+    const key = `${a.id}:${a.map}:${tx},${ty}`;
+    const st = a.bot ? (a.bot as { follow?: { key: string; at: number; path: { x: number; y: number }[] } }) : null;
+    const f = st ? (st.follow ??= { key: '', at: 0, path: [] }) : this.follow;
+    const t = Date.now();
+    if (f.key !== key || t - f.at > 700) {
+      f.key = key;
+      f.at = t;
+      const { prev, dist } = bfs(map, Math.floor(a.x), Math.floor(a.y));
+      f.path = dist[ty * map.w + tx] >= 0 ? pathTo(map, prev, tx, ty).slice(1) : [];
+    }
+    while (f.path.length) {
+      const n = f.path[0];
+      const last = f.path.length === 1;
+      const dx = (last ? fx : n.x + 0.5) - a.x;
+      const dy = (last ? fy : n.y + 0.5) - a.y;
+      if (Math.hypot(dx, dy) < 0.15) {
+        f.path.shift();
+        continue;
+      }
+      return { x: dx, y: dy };
+    }
+    return { x: fx - a.x, y: fy - a.y };
   }
 
   private updateRound(now: number) {

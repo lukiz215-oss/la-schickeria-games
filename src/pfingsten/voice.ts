@@ -56,9 +56,22 @@ export class Voice {
       .on(RoomEvent.ActiveSpeakersChanged, changed)
       .on(RoomEvent.LocalTrackPublished, changed)
       .on(RoomEvent.Disconnected, changed);
+    room.on(RoomEvent.AudioPlaybackStatusChanged, changed);
     await room.connect(url, token, { autoSubscribe: false });
-    await room.localParticipant.setMicrophoneEnabled(true);
-    await room.localParticipant.setCameraEnabled(true).catch(() => (this.cam = false));
+    // Kamera und Mikro in einem Schritt anfragen (eine Freigabe statt zwei, wichtig auf dem iPhone)
+    try {
+      await room.localParticipant.enableCameraAndMicrophone();
+    } catch (e) {
+      if (e instanceof Error && e.name === 'NotAllowedError') throw e;
+      await room.localParticipant.setMicrophoneEnabled(true);
+      await room.localParticipant.setCameraEnabled(true).catch(() => (this.cam = false));
+    }
+    // Kamera klemmt manchmal beim ersten Start: einmal neu anstoßen, falls kein Bild kommt
+    if (this.cam && !room.localParticipant.getTrackPublication(Track.Source.Camera)?.track) {
+      await room.localParticipant.setCameraEnabled(false).catch(() => undefined);
+      await room.localParticipant.setCameraEnabled(true).catch(() => (this.cam = false));
+    }
+    room.startAudio().catch(() => undefined);
     changed();
   }
 

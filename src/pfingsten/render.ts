@@ -1,7 +1,7 @@
 /** Zeichnet die Welt auf das Canvas: Karte, Gegenstände, Figuren, Namen. */
 import { avatarSprite, itemSprite, npcSprite, type NpcKind, paintMap, SPR_DENSITY, SPR_FOOT, SPR_H, SPR_W } from './art';
 import { type Actor, type Game, RULES } from './engine';
-import { BUILDINGS, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from './map';
+import { BUILDINGS, DOORS, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from './map';
 
 const statics = new Map<MapId, { v: number; c: HTMLCanvasElement }>();
 function staticOf(id: MapId) {
@@ -52,7 +52,13 @@ export interface View {
   H: number;
   dpr: number;
   joy: { ox: number; oy: number; x: number; y: number } | null;
+  /** Zoom des Spielers, 1 = Standard */
+  zoom: number;
 }
+
+export const ZOOM_MIN = 0.45;
+export const ZOOM_MAX = 1.6;
+export const ZOOM_DEFAULT = 0.75;
 
 export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   const me = g.self;
@@ -60,9 +66,10 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   const outside = map.style === 'stadt';
   const res = outside ? 16 : 32;
   const short = Math.min(v.W, v.H);
-  const baseTile = Math.max(16, short / (v.W > v.H ? 14 : 11));
-  // Stadt: ganzzahlig skaliert (scharfe Pixel). Innen: näher dran und doppelt so fein gezeichnet.
-  const k = outside ? Math.max(1, Math.round(baseTile / res)) : Math.max(0.5, (baseTile * map.zoom) / res);
+  const baseTile = Math.max(12, (short / (v.W > v.H ? 14 : 11)) * v.zoom);
+  // Stadt: möglichst ganzzahlig skaliert (scharfe Pixel). Innen: näher dran und doppelt so fein gezeichnet.
+  const raw = baseTile / res;
+  const k = outside ? (raw >= 1.5 ? Math.round(raw) : Math.max(0.5, Math.round(raw * 4) / 4)) : Math.max(0.4, (baseTile * map.zoom) / res);
   const tile = k * res; // Gerätepixel je Kachel
   const ps = tile / 16; // Gerätepixel je Figuren-Pixel
 
@@ -136,6 +143,24 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   }
   if (outside) for (const p of g.patrols(now)) list.push({ y: p.y, draw: () => drawSprite(npcSprite('ordnung', p.dir, Math.floor(t / 160) % 2 ? 1 : 2), p.x, p.y) });
   for (const n of insideNpcs(me.map, t)) list.push({ y: n.y, draw: () => drawSprite(npcSprite(n.kind, n.dir, n.frame), n.x, n.y) });
+  // Eingehakt: goldene Verbindung zwischen den beiden
+  const partner = actors.find((a) => a.id === g.couple.with);
+  if (partner && Math.hypot(partner.x - me.x, partner.y - me.y) < 4) {
+    const hy = (SPR_FOOT / SPR_DENSITY) * 0.42 * ps;
+    list.push({
+      y: Math.max(me.y, partner.y) + 0.01,
+      draw: () => {
+        ctx.strokeStyle = 'rgba(233,196,106,0.9)';
+        ctx.lineWidth = Math.max(2, 1.5 * ps);
+        ctx.setLineDash([3 * ps, 2 * ps]);
+        ctx.beginPath();
+        ctx.moveTo(sx(me.x), sy(me.y) - hy);
+        ctx.lineTo(sx(partner.x), sy(partner.y) - hy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      },
+    });
+  }
   list.sort((a, b) => a.y - b.y).forEach((d) => d.draw());
 
   // Beschriftungen in Bildschirmauflösung
@@ -168,7 +193,8 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
     const X = sx(a.x);
     const Y = sy(a.y) - (SPR_FOOT / SPR_DENSITY + 4) * ps;
     const isMe = a === me;
-    tag(`${a.name} · ${a.beers}`, X, Y, isMe ? 'rgba(233,196,106,0.95)' : 'rgba(0,0,0,0.6)', isMe ? '#000' : '#fff');
+    const hooked = a === partner || (isMe && !!partner);
+    tag(`${hooked ? '🔗 ' : ''}${a.name} · ${a.beers}`, X, Y, isMe ? 'rgba(233,196,106,0.95)' : 'rgba(0,0,0,0.6)', isMe ? '#000' : '#fff');
     if (!a.remote && a.drinking > 0) {
       const w = 26 * ps;
       const p = 1 - a.drinking / a.drinkTotal;
@@ -193,5 +219,63 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
     ctx.beginPath();
     ctx.arc(v.joy.ox + v.joy.x * r, v.joy.oy + v.joy.y * r, r * 0.45, 0, Math.PI * 2);
     ctx.fill();
+  }
+}
+
+/** Übersichtskarte: ganze Stadt, alle Spieler, Streife und Lokale. */
+export function renderOverview(ctx: CanvasRenderingContext2D, g: Game, W: number, H: number, dpr: number) {
+  const st = staticOf('stadt');
+  const m = MAPS.stadt;
+  const k = Math.min(W / st.width, H / st.height);
+  const ox = (W - st.width * k) / 2;
+  const oy = (H - st.height * k) / 2;
+  const tile = 16 * k;
+  ctx.imageSmoothingEnabled = true;
+  ctx.fillStyle = '#14110e';
+  ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(st, ox, oy, st.width * k, st.height * k);
+  const X = (x: number) => ox + x * tile;
+  const Y = (y: number) => oy + y * tile;
+  const fs = Math.round(11 * dpr);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const tag = (text: string, x: number, y: number, bg: string, fg: string, size = fs) => {
+    ctx.font = `700 ${size}px -apple-system, system-ui, sans-serif`;
+    const w = ctx.measureText(text).width + size;
+    const h = size * 1.6;
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+    ctx.fill();
+    ctx.fillStyle = fg;
+    ctx.fillText(text, x, y + 1);
+  };
+  // Lokale
+  for (const b of BUILDINGS) if (b.door) tag(b.name.split(' · ')[0], X(b.x + b.w / 2), Y(b.y + b.h / 2), 'rgba(20,16,10,0.8)', '#f6dfa0', Math.round(fs * 0.9));
+  // Streife
+  for (const p of g.patrols(g.now())) {
+    ctx.fillStyle = '#ff453a';
+    ctx.beginPath();
+    ctx.arc(X(p.x), Y(p.y), 4 * dpr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Spieler (wer drinnen ist, steht an der Tür seines Lokals)
+  const where = (a: Actor) => {
+    if (a.map === 'stadt') return { x: a.x, y: a.y, inside: false };
+    const d = DOORS.find((d) => d.to === a.map);
+    return d ? { x: d.x + 0.5, y: d.y + 0.5, inside: true } : { x: m.spawn.x, y: m.spawn.y, inside: true };
+  };
+  const all: Actor[] = [...g.bots, ...g.remoteActors(), g.self];
+  for (const a of all) {
+    const p = where(a);
+    const isMe = a === g.self;
+    ctx.fillStyle = isMe ? '#e9c46a' : a.id === g.couple.with ? '#ffd98a' : '#ffffff';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2 * dpr;
+    ctx.beginPath();
+    ctx.arc(X(p.x), Y(p.y), (isMe ? 7 : 5) * dpr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    tag(`${p.inside ? '🚪 ' : ''}${isMe ? 'Du' : a.name}`, X(p.x), Y(p.y) - 14 * dpr, isMe ? 'rgba(233,196,106,0.95)' : 'rgba(0,0,0,0.7)', isMe ? '#000' : '#fff');
   }
 }
