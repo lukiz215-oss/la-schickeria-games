@@ -13,7 +13,7 @@ export type MapId = string;
 export type BaseInterior = 'brasserie' | 'zorbas' | 'ratskeller' | 'saal' | 'zelt';
 export const BASE_INTERIORS: BaseInterior[] = ['brasserie', 'zorbas', 'ratskeller', 'saal', 'zelt'];
 
-export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'runde' | 'wasser' | 'cola' | 'fanta';
+export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'pommes' | 'runde' | 'wasser' | 'cola' | 'fanta';
 
 /** Nieten sehen aus wie ein Getränk, kosten Zeit und zählen nicht. */
 export const NIETEN: ItemKind[] = ['wasser', 'cola', 'fanta'];
@@ -48,7 +48,7 @@ export type BoothGame = 'dosen' | 'schiessen';
 export interface Building {
   id: string;
   name: string;
-  style: 'brasserie' | 'zorbas' | 'rathaus' | 'neuesrathaus' | 'zelt' | 'kino' | 'fischbude' | 'bude' | 'lokal';
+  style: 'brasserie' | 'zorbas' | 'rathaus' | 'neuesrathaus' | 'zelt' | 'kino' | 'fischbude' | 'pommesbude' | 'bude' | 'buehne' | 'lokal';
   x: number;
   y: number;
   w: number;
@@ -214,13 +214,14 @@ export const ITEM_RESPAWN: Record<ItemKind, number> = {
   gyros: 15000,
   charly: 150000,
   mett: 60000,
+  pommes: 25000,
   runde: 90000,
 };
 
 function stampStadt(d: StadtData): string[][] {
   const t = Array.from({ length: d.h }, (_, y) => Array.from({ length: d.w }, (_, x) => d.rows[y]?.[x] ?? 'H'));
   for (const b of d.buildings)
-    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (t[y]?.[x] !== undefined) t[y][x] = b.style === 'fischbude' ? 'F' : 'S';
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (t[y]?.[x] !== undefined) t[y][x] = b.style === 'fischbude' || b.style === 'pommesbude' ? 'F' : 'S';
   for (const b of d.buildings) if (b.interior) for (const dd of doorTiles(b)) if (t[dd.y]?.[dd.x] !== undefined) t[dd.y][dd.x] = 'D';
   // Autos sind zwei Kacheln hoch
   for (let y = 0; y < d.h - 1; y++) for (let x = 0; x < d.w; x++) if (t[y][x] === 'C') t[y + 1][x] = 'Y';

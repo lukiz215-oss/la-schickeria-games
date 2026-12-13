@@ -39,6 +39,8 @@ const STYLES: { id: Building['style']; name: string }[] = [
   { id: 'zelt', name: 'Festzelt' },
   { id: 'kino', name: 'Kino' },
   { id: 'fischbude', name: 'Fischbude' },
+  { id: 'pommesbude', name: 'Pommesbude' },
+  { id: 'buehne', name: 'Bühne mit Band' },
   { id: 'bude', name: 'Jahrmarktsbude' },
 ];
 

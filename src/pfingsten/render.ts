@@ -162,6 +162,15 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   }
   if (outside) for (const p of g.patrols(now)) list.push({ y: p.y, draw: () => drawSprite(npcSprite('ordnung', p.dir, Math.floor(t / 160) % 2 ? 1 : 2), p.x, p.y) });
   if (outside) {
+    // Band auf der Bühne
+    const bounce = Math.floor(t / 300) % 2;
+    for (const st of BUILDINGS)
+      if (st.style === 'buehne')
+        [0.25, 0.5, 0.75].forEach((f, i) => {
+          const bx = st.x + st.w * 0.45;
+          const by = st.y + st.h * f + 0.3;
+          list.push({ y: by, draw: () => drawSprite(npcSprite('band', 1, (bounce + i) % 2 ? 1 : 0), bx, by) });
+        });
     const pz = paradeAt(now);
     const step = Math.floor(t / 260) % 2 ? 1 : 2;
     for (const m of pz?.marchers ?? [])

@@ -687,7 +687,13 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
       break;
     }
     case 'bude': {
-      // Jahrmarktsbude: gestreiftes Dach, Tresen, Dosen oder Scheiben dahinter
+      // Jahrmarktsbude: gestreiftes Dach, Tresen, Dosen oder Scheiben dahinter. Tür oben: Bude schaut nach Norden
+      const north = !!b.door && b.door.y === b.y;
+      ctx.save();
+      if (north) {
+        ctx.translate(0, 2 * Y + H);
+        ctx.scale(1, -1);
+      }
       const dosen = b.game === 'dosen';
       const c1 = dosen ? '#c8102e' : '#1d6f42';
       R(ctx, X, Y, W, 16, '#f4f1ea');
@@ -719,6 +725,43 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
       }
       R(ctx, X, Y + 28, W, 4, '#c99a5a');
       R(ctx, X, Y + 28, W, 1, '#e0b878');
+      ctx.restore();
+      break;
+    }
+    case 'pommesbude': {
+      // Imbisswagen: rot-weiße Markise, gelbe Front, Pommestüten
+      R(ctx, X, Y, W, 16, '#f4f1ea');
+      for (let k = 0; k < W; k += 6) R(ctx, X + k, Y, 3, 16, '#c8102e');
+      for (let k = 0; k < W; k += 6) {
+        ctx.fillStyle = '#c8102e';
+        ctx.beginPath();
+        ctx.moveTo(X + k, Y + 16);
+        ctx.lineTo(X + k + 6, Y + 16);
+        ctx.lineTo(X + k + 3, Y + 19);
+        ctx.fill();
+      }
+      R(ctx, X, Y + 19, W, 13, '#f2c14e');
+      R(ctx, X, Y + 19, W, 3, '#d9d4c8');
+      for (let k = 5; k < W - 6; k += 10) {
+        R(ctx, X + k, Y + 23, 6, 6, '#c8102e');
+        R(ctx, X + k + 1, Y + 21, 1, 3, '#ffe08a');
+        R(ctx, X + k + 3, Y + 20, 1, 4, '#ffe08a');
+        R(ctx, X + k + 1, Y + 25, 4, 1, '#ffffff');
+      }
+      break;
+    }
+    case 'buehne': {
+      // kleine Bühne: Holzboden, Traverse hinten (Osten), Boxen an den Ecken; die Band zeichnet render.ts
+      R(ctx, X, Y, W, H, '#3a2a1e');
+      for (let k = 0; k < H; k += 6) R(ctx, X, Y + k, W, 1, '#2a1e14');
+      R(ctx, X, Y, 3, H, '#1a120c');
+      for (let k = 2; k < H; k += 10) R(ctx, X, Y + k, 3, 3, ['#ff5a5a', '#ffd23f', '#4dabf7', '#7ad37a'][(k / 10) % 4 | 0]);
+      R(ctx, X + W - 6, Y, 6, H, '#9aa1a8');
+      for (let k = 0; k < H; k += 6) R(ctx, X + W - 6, Y + k, 6, 1, '#5b636b');
+      for (const yy of [Y + 1, Y + H - 9]) {
+        R(ctx, X + W - 14, yy, 8, 8, '#111');
+        R(ctx, X + W - 12, yy + 2, 4, 4, '#444');
+      }
       break;
     }
   }
@@ -1808,6 +1851,12 @@ function drawItem(kind: ItemKind): HTMLCanvasElement {
       P(4, 13, 8, 1, '#b0c4d4');
       break;
     }
+    case 'pommes':
+      P(4, 7, 8, 8, '#c8102e');
+      P(5, 8, 6, 1, '#ffffff');
+      for (const [x, h] of [[4, 5], [6, 6], [8, 5], [10, 6]]) P(x, 7 - h + 2, 2, h, '#ffd76a');
+      P(7, 3, 3, 2, '#ffffff');
+      break;
     case 'runde':
       P(1, 11, 14, 3, '#c0c0c0');
       for (const x of [2, 6, 10]) {

@@ -221,10 +221,11 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
 const where: Record<keyof typeof ITEM_INFO, string> = {
   bier: 'Liegt in der Stadt herum, frisch gezapft an jedem Tresen.',
   kurzer: 'Am Tresen.',
-  fisch: 'An der Fischbude in der Huntestraße.',
+  fisch: 'An der Fischbude auf dem Markt.',
   gyros: 'Bei Zorbas.',
   charly: 'Selten, nur bei Wirt Thuns in der Brasserie.',
   mett: 'Im Festzelt und im Ratskeller.',
+  pommes: 'An der Pommesbude auf dem Markt.',
   runde: 'Am Tresen im Festzelt und im Ratskeller.',
   wasser: 'Steht zwischen den Bieren.',
   cola: 'Steht zwischen den Bieren.',

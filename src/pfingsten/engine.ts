@@ -3,7 +3,7 @@
  * Alle Zahlen zum Feintunen stehen oben in RULES.
  */
 import type { Look } from './art';
-import { bfs, BUILDINGS, type Building, DOORS, exitDoor, interiorSpawn, type ItemKind, MAPS, nearestExit, NIETEN, type MapId, PATROL_LEN, patrolAt, pathTo, SLOTS, type Slot, STAIRS, stairSpawn, tileAt, walkable } from './map';
+import { bfs, BUILDINGS, type Building, doorDir, DOORS, exitDoor, interiorSpawn, type ItemKind, MAPS, nearestExit, NIETEN, type MapId, PATROL_LEN, patrolAt, pathTo, SLOTS, type Slot, STAIRS, stairSpawn, tileAt, walkable } from './map';
 import type { GameEvent, LocalNet, Net, RemotePlayer } from './net';
 import { PARADE_RULES, paradeAt, paradeDistance } from './parade';
 
@@ -42,6 +42,7 @@ export const ITEM_INFO: Record<ItemKind, { name: string; text: string; emoji: st
   gyros: { name: 'Penne-Gyros', text: 'Richtig schnell für 12 Sekunden', emoji: '🍝' },
   charly: { name: 'Charly', text: 'Du trinkst 3 Minuten lang doppelt so schnell', emoji: '✨' },
   mett: { name: 'Mettbrötchen', text: 'Eine Minute keine Strafen', emoji: '🥖' },
+  pommes: { name: 'Pommes rot-weiß', text: 'Saugt auf: Blase 3 Striche leerer', emoji: '🍟' },
   wasser: { name: 'Niete: Wasser', text: 'Zählt nicht, muss aber raus', emoji: '💧' },
   cola: { name: 'Niete: Cola', text: 'Zählt nicht, muss aber raus', emoji: '🥤' },
   fanta: { name: 'Niete: Fanta', text: 'Zählt nicht, muss aber raus', emoji: '🍊' },
@@ -199,7 +200,8 @@ export class Game {
     if (a.map !== 'stadt' || a.peeUntil > this.now()) return null;
     for (const b of BUILDINGS) {
       if (!b.game || !b.door) continue;
-      if (Math.hypot(b.door.x + 0.5 - a.x, b.door.y + 1.4 - a.y) > 1.5) continue;
+      const f = doorDir(b, b.door);
+      if (Math.hypot(b.door.x + 0.5 + f.ox * 0.9 - a.x, b.door.y + 0.5 + f.oy * 0.9 - a.y) > 1.5) continue;
       return { b, wait: Math.max(0, Math.ceil(((this.boothUntil.get(b.id) ?? 0) - Date.now()) / 1000)) };
     }
     return null;
@@ -559,6 +561,8 @@ export class Game {
         return a.bladder < RULES.bladder;
       case 'charly':
         return !(a.fx.charly && a.fx.charly > now + 60000);
+      case 'pommes':
+        return a.bladder >= 3;
       default:
         return true;
     }
@@ -608,6 +612,9 @@ export class Game {
         break;
       case 'mett':
         a.fx.mett = now + RULES.mettMs;
+        break;
+      case 'pommes':
+        a.bladder = Math.max(0, a.bladder - 3);
         break;
       case 'runde': {
         const near = [this.self, ...this.bots, ...this.remoteActors()].filter((o) => o.id !== a.id && o.map === a.map && Math.hypot(o.x - a.x, o.y - a.y) <= RULES.rundeRadius);
