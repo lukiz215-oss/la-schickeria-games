@@ -635,24 +635,39 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
       break;
     }
     case 'neuesrathaus': {
-      // Neues Rathaus: dunkler Klinker, hoher Spitzgiebel, Glas-Treppenhaus
-      roof(0, H - 34, '#6a3a30');
-      R(ctx, X + W / 2 - 1, Y, 2, H - 34, '#8a4a3c');
-      const fy = Y + H - 34;
-      R(ctx, X, fy, W, 34, '#7a3e32');
-      for (let r = fy; r < fy + 34; r += 4) R(ctx, X, r, W, 1, '#6a342a');
-      R(ctx, X, fy, W, 2, '#4a241c');
-      // Glasband
-      R(ctx, X + 16, fy + 4, 18, 28, '#b8d4e4');
-      for (let k = fy + 4; k < fy + 32; k += 6) R(ctx, X + 16, k, 18, 1, '#5a6a74');
-      R(ctx, X + 24, fy + 4, 1, 28, '#5a6a74');
-      for (let wx = X + 44; wx < X + W - 12; wx += 18) {
-        R(ctx, wx, fy + 6, 8, 12, '#2a3a44');
-        R(ctx, wx + 1, fy + 7, 3, 3, '#7fa3bf');
+      // Stadthaus (Foto): dunkler Klinker, steiler Spitzgiebel zum Markt (Norden), Glas-Treppenhaus links
+      const GW = W - 22; // Giebelhaus rechts, Treppenhaus links
+      const GX = X + 22;
+      // Satteldach von oben, First nord-süd
+      const half = GW / 2;
+      for (let k = 0; k < half; k++) {
+        R(ctx, GX + k, Y + 10, 1, H - 10, shade('#5e3328', -0.12 + (k / half) * 0.12));
+        R(ctx, GX + GW - 1 - k, Y + 10, 1, H - 10, shade('#6e3d30', 0.1 - (k / half) * 0.1));
       }
-      R(ctx, X + W - 40, fy + 22, 28, 12, '#2a2a2a');
-      R(ctx, X + W - 38, fy + 23, 24, 11, '#c9dde8');
-      R(ctx, X + W - 27, fy + 23, 2, 11, '#2a2a2a');
+      for (let r = Y + 12; r < Y + H; r += 4) {
+        R(ctx, GX, r, half - 1, 1, '#4e2a20');
+        R(ctx, GX + half + 1, r, half - 1, 1, '#5e3328');
+      }
+      R(ctx, GX + half - 1, Y + 6, 2, H - 6, '#3a1e16');
+      // Giebelfront zum Markt: Klinkerdreieck, Fensterband, Glaseingang
+      R(ctx, GX, Y, GW, 14, '#6a342a');
+      for (let r = Y; r < Y + 14; r += 3) R(ctx, GX, r, GW, 1, '#5a2c22');
+      ctx.fillStyle = '#7a3e32';
+      ctx.beginPath();
+      ctx.moveTo(GX, Y + 14);
+      ctx.lineTo(GX + half, Y);
+      ctx.lineTo(GX + GW, Y + 14);
+      ctx.fill();
+      for (let k = 0; k < 4; k++) R(ctx, GX + 12 + k * ((GW - 30) / 3), Y + 6, 5, 6, '#2a3a44');
+      R(ctx, GX + GW - 30, Y + 9, 22, 6, '#c9dde8');
+      R(ctx, GX + GW - 20, Y + 9, 2, 6, '#2a2a2a');
+      // Glas-Treppenhaus links
+      R(ctx, X, Y, 22, H, '#6a3a30');
+      R(ctx, X + 3, Y + 2, 16, 22, '#b8d4e4');
+      for (let r = Y + 2; r < Y + 24; r += 5) R(ctx, X + 3, r, 16, 1, '#5a6a74');
+      R(ctx, X + 10, Y + 2, 1, 22, '#5a6a74');
+      R(ctx, X, Y + 24, 22, H - 24, '#5a3026');
+      for (let r = Y + 26; r < Y + H; r += 4) R(ctx, X, r, 22, 1, '#4a241c');
       break;
     }
     case 'kino': {

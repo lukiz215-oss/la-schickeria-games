@@ -35,7 +35,7 @@ const STYLES: { id: Building['style']; name: string }[] = [
   { id: 'brasserie', name: 'Brasserie (grün, Gold)' },
   { id: 'zorbas', name: 'Zorbas (weiß, blau)' },
   { id: 'rathaus', name: 'Rathaus (Treppengiebel)' },
-  { id: 'neuesrathaus', name: 'Neues Rathaus (Klinker, Glas)' },
+  { id: 'neuesrathaus', name: 'Stadthaus (Klinker, Glas)' },
   { id: 'zelt', name: 'Festzelt' },
   { id: 'kino', name: 'Kino' },
   { id: 'fischbude', name: 'Fischbude' },
