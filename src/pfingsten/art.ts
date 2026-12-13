@@ -635,24 +635,39 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
       break;
     }
     case 'neuesrathaus': {
-      // Neues Rathaus: dunkler Klinker, hoher Spitzgiebel, Glas-Treppenhaus
-      roof(0, H - 34, '#6a3a30');
-      R(ctx, X + W / 2 - 1, Y, 2, H - 34, '#8a4a3c');
-      const fy = Y + H - 34;
-      R(ctx, X, fy, W, 34, '#7a3e32');
-      for (let r = fy; r < fy + 34; r += 4) R(ctx, X, r, W, 1, '#6a342a');
-      R(ctx, X, fy, W, 2, '#4a241c');
-      // Glasband
-      R(ctx, X + 16, fy + 4, 18, 28, '#b8d4e4');
-      for (let k = fy + 4; k < fy + 32; k += 6) R(ctx, X + 16, k, 18, 1, '#5a6a74');
-      R(ctx, X + 24, fy + 4, 1, 28, '#5a6a74');
-      for (let wx = X + 44; wx < X + W - 12; wx += 18) {
-        R(ctx, wx, fy + 6, 8, 12, '#2a3a44');
-        R(ctx, wx + 1, fy + 7, 3, 3, '#7fa3bf');
+      // Stadthaus (Foto): dunkler Klinker, steiler Spitzgiebel zum Markt (Norden), Glas-Treppenhaus links
+      const GW = W - 22; // Giebelhaus rechts, Treppenhaus links
+      const GX = X + 22;
+      // Satteldach von oben, First nord-süd
+      const half = GW / 2;
+      for (let k = 0; k < half; k++) {
+        R(ctx, GX + k, Y + 10, 1, H - 10, shade('#5e3328', -0.12 + (k / half) * 0.12));
+        R(ctx, GX + GW - 1 - k, Y + 10, 1, H - 10, shade('#6e3d30', 0.1 - (k / half) * 0.1));
       }
-      R(ctx, X + W - 40, fy + 22, 28, 12, '#2a2a2a');
-      R(ctx, X + W - 38, fy + 23, 24, 11, '#c9dde8');
-      R(ctx, X + W - 27, fy + 23, 2, 11, '#2a2a2a');
+      for (let r = Y + 12; r < Y + H; r += 4) {
+        R(ctx, GX, r, half - 1, 1, '#4e2a20');
+        R(ctx, GX + half + 1, r, half - 1, 1, '#5e3328');
+      }
+      R(ctx, GX + half - 1, Y + 6, 2, H - 6, '#3a1e16');
+      // Giebelfront zum Markt: Klinkerdreieck, Fensterband, Glaseingang
+      R(ctx, GX, Y, GW, 14, '#6a342a');
+      for (let r = Y; r < Y + 14; r += 3) R(ctx, GX, r, GW, 1, '#5a2c22');
+      ctx.fillStyle = '#7a3e32';
+      ctx.beginPath();
+      ctx.moveTo(GX, Y + 14);
+      ctx.lineTo(GX + half, Y);
+      ctx.lineTo(GX + GW, Y + 14);
+      ctx.fill();
+      for (let k = 0; k < 4; k++) R(ctx, GX + 12 + k * ((GW - 30) / 3), Y + 6, 5, 6, '#2a3a44');
+      R(ctx, GX + GW - 30, Y + 9, 22, 6, '#c9dde8');
+      R(ctx, GX + GW - 20, Y + 9, 2, 6, '#2a2a2a');
+      // Glas-Treppenhaus links
+      R(ctx, X, Y, 22, H, '#6a3a30');
+      R(ctx, X + 3, Y + 2, 16, 22, '#b8d4e4');
+      for (let r = Y + 2; r < Y + 24; r += 5) R(ctx, X + 3, r, 16, 1, '#5a6a74');
+      R(ctx, X + 10, Y + 2, 1, 22, '#5a6a74');
+      R(ctx, X, Y + 24, 22, H - 24, '#5a3026');
+      for (let r = Y + 26; r < Y + H; r += 4) R(ctx, X, r, 22, 1, '#4a241c');
       break;
     }
     case 'kino': {
@@ -683,6 +698,84 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
       for (let k = 4; k < W - 4; k += 8) {
         R(ctx, X + k, Y + 23, 6, 3, '#c0c8cc');
         R(ctx, X + k + 1, Y + 24, 4, 1, '#e7a35b');
+      }
+      break;
+    }
+    case 'bude': {
+      // Jahrmarktsbude: gestreiftes Dach, Tresen, Dosen oder Scheiben dahinter. Tür oben: Bude schaut nach Norden
+      const north = !!b.door && b.door.y === b.y;
+      ctx.save();
+      if (north) {
+        ctx.translate(0, 2 * Y + H);
+        ctx.scale(1, -1);
+      }
+      const dosen = b.game === 'dosen';
+      const c1 = dosen ? '#c8102e' : '#1d6f42';
+      R(ctx, X, Y, W, 16, '#f4f1ea');
+      for (let k = 0; k < W; k += 8) R(ctx, X + k, Y, 4, 16, c1);
+      for (let k = 0; k < W; k += 8) {
+        ctx.fillStyle = (k / 8) % 2 ? '#f4f1ea' : c1;
+        ctx.beginPath();
+        ctx.moveTo(X + k, Y + 16);
+        ctx.lineTo(X + k + 8, Y + 16);
+        ctx.lineTo(X + k + 4, Y + 20);
+        ctx.fill();
+      }
+      R(ctx, X, Y + 20, W, 12, '#3a2416');
+      // Ware im Dunkeln der Bude
+      if (dosen) {
+        const cols = ['#c8102e', '#ffd23f', '#4dabf7'];
+        for (let i = 0; i < 6; i++) {
+          const row = i < 3 ? 0 : i < 5 ? 1 : 2;
+          const idx = i < 3 ? i : i < 5 ? i - 3 : 0;
+          R(ctx, X + W / 2 - 9 + idx * 6 + row * 3, Y + 25 - row * 4, 5, 4, cols[i % 3]);
+        }
+      } else {
+        for (let i = 0; i < 4; i++) {
+          const cx = X + 7 + i * ((W - 14) / 3);
+          R(ctx, cx - 3, Y + 21, 6, 6, '#f4f1ea');
+          R(ctx, cx - 2, Y + 22, 4, 4, '#c8102e');
+          R(ctx, cx - 1, Y + 23, 2, 2, '#f4f1ea');
+        }
+      }
+      R(ctx, X, Y + 28, W, 4, '#c99a5a');
+      R(ctx, X, Y + 28, W, 1, '#e0b878');
+      ctx.restore();
+      break;
+    }
+    case 'pommesbude': {
+      // Imbisswagen: rot-weiße Markise, gelbe Front, Pommestüten
+      R(ctx, X, Y, W, 16, '#f4f1ea');
+      for (let k = 0; k < W; k += 6) R(ctx, X + k, Y, 3, 16, '#c8102e');
+      for (let k = 0; k < W; k += 6) {
+        ctx.fillStyle = '#c8102e';
+        ctx.beginPath();
+        ctx.moveTo(X + k, Y + 16);
+        ctx.lineTo(X + k + 6, Y + 16);
+        ctx.lineTo(X + k + 3, Y + 19);
+        ctx.fill();
+      }
+      R(ctx, X, Y + 19, W, 13, '#f2c14e');
+      R(ctx, X, Y + 19, W, 3, '#d9d4c8');
+      for (let k = 5; k < W - 6; k += 10) {
+        R(ctx, X + k, Y + 23, 6, 6, '#c8102e');
+        R(ctx, X + k + 1, Y + 21, 1, 3, '#ffe08a');
+        R(ctx, X + k + 3, Y + 20, 1, 4, '#ffe08a');
+        R(ctx, X + k + 1, Y + 25, 4, 1, '#ffffff');
+      }
+      break;
+    }
+    case 'buehne': {
+      // kleine Bühne: Holzboden, Traverse hinten (Osten), Boxen an den Ecken; die Band zeichnet render.ts
+      R(ctx, X, Y, W, H, '#3a2a1e');
+      for (let k = 0; k < H; k += 6) R(ctx, X, Y + k, W, 1, '#2a1e14');
+      R(ctx, X, Y, 3, H, '#1a120c');
+      for (let k = 2; k < H; k += 10) R(ctx, X, Y + k, 3, 3, ['#ff5a5a', '#ffd23f', '#4dabf7', '#7ad37a'][(k / 10) % 4 | 0]);
+      R(ctx, X + W - 6, Y, 6, H, '#9aa1a8');
+      for (let k = 0; k < H; k += 6) R(ctx, X + W - 6, Y + k, 6, 1, '#5b636b');
+      for (const yy of [Y + 1, Y + H - 9]) {
+        R(ctx, X + W - 14, yy, 8, 8, '#111');
+        R(ctx, X + W - 12, yy + 2, 4, 4, '#444');
       }
       break;
     }
@@ -1684,13 +1777,14 @@ export function avatarSprite(l: Look, dir: number, frame: number, holding: boole
   return cached(`a${l.g}${l.flower}${l.hair}${l.skin}-${dir}-${frame}-${holding ? 1 : 0}`, () => person(lookPerson(l), dir, frame, holding));
 }
 
-export type NpcKind = 'ordnung' | 'wirt' | 'koch' | 'band';
+export type NpcKind = 'ordnung' | 'wirt' | 'koch' | 'band' | 'spielmann';
 
 const NPCS: Record<NpcKind, Person> = {
   ordnung: { skin: SKINS[0], hair: HAIRS[1], hairStyle: 'short', hat: 'kappe', hatColor: '#1f2d4d', top: 'jacke', coat: '#1f2d4d', shirt: '#9fb3d1', legs: '#1a2540', shoes: '#0a0a0a', vest: '#d7f03a' },
   wirt: { skin: SKINS[1], hair: HAIRS[0], hairStyle: 'short', hat: 'none', hatColor: '#000', top: 'hemd', coat: '#f4f4f4', shirt: '#f4f4f4', legs: '#141418', shoes: '#0a0a0a', apron: '#1a1a1a' },
   koch: { skin: SKINS[2], hair: HAIRS[0], hairStyle: 'short', hat: 'koch', hatColor: '#fff', top: 'hemd', coat: '#f4f4f4', shirt: '#f4f4f4', legs: '#3a3a3a', shoes: '#0a0a0a', apron: '#2563a8' },
   band: { skin: SKINS[0], hair: HAIRS[2], hairStyle: 'short', hat: 'kappe', hatColor: '#1a1a1a', top: 'landsknecht', coat: '#c8102e', shirt: '#ffd23f', legs: '#ffd23f', shoes: '#0a0a0a', stripe: '#ffd23f' },
+  spielmann: { skin: SKINS[1], hair: HAIRS[1], hairStyle: 'short', hat: 'kappe', hatColor: '#c8102e', top: 'uniform', coat: '#1f2d4d', shirt: '#f4f4f2', legs: '#f4f4f2', shoes: '#0a0a0a' },
 };
 
 export function npcSprite(kind: NpcKind, dir: number, frame: number) {
@@ -1772,6 +1866,12 @@ function drawItem(kind: ItemKind): HTMLCanvasElement {
       P(4, 13, 8, 1, '#b0c4d4');
       break;
     }
+    case 'pommes':
+      P(4, 7, 8, 8, '#c8102e');
+      P(5, 8, 6, 1, '#ffffff');
+      for (const [x, h] of [[4, 5], [6, 6], [8, 5], [10, 6]]) P(x, 7 - h + 2, 2, h, '#ffd76a');
+      P(7, 3, 3, 2, '#ffffff');
+      break;
     case 'runde':
       P(1, 11, 14, 3, '#c0c0c0');
       for (const x of [2, 6, 10]) {

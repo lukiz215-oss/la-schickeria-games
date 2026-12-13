@@ -3,8 +3,9 @@
  * Alle Zahlen zum Feintunen stehen oben in RULES.
  */
 import type { Look } from './art';
-import { bfs, DOORS, exitDoor, interiorSpawn, type ItemKind, MAPS, nearestExit, NIETEN, type MapId, PATROL_LEN, patrolAt, pathTo, SLOTS, type Slot, STAIRS, stairSpawn, tileAt, walkable } from './map';
+import { bfs, BUILDINGS, type Building, doorDir, DOORS, exitDoor, interiorSpawn, type ItemKind, MAPS, nearestExit, NIETEN, type MapId, PATROL_LEN, patrolAt, pathTo, SLOTS, type Slot, STAIRS, stairSpawn, tileAt, walkable } from './map';
 import type { GameEvent, LocalNet, Net, RemotePlayer } from './net';
+import { PARADE_RULES, paradeAt, paradeDistance } from './parade';
 
 export const RULES = {
   speed: 4.2, // Kacheln pro Sekunde
@@ -30,6 +31,8 @@ export const RULES = {
   coupleFollow: 1.3, // ab diesem Abstand läuft der Eingehakte hinterher
   coupleMax: 3, // weiter auseinander geht es nicht
   roundMs: 5 * 60 * 1000,
+  boothCooldown: 45000, // so lange bis man an derselben Bude wieder spielen darf
+  roseMs: 30000, // Rose aus der Schießbude: so lange lässt einen das Ordnungsamt in Ruhe
 };
 
 export const ITEM_INFO: Record<ItemKind, { name: string; text: string; emoji: string }> = {
@@ -39,6 +42,7 @@ export const ITEM_INFO: Record<ItemKind, { name: string; text: string; emoji: st
   gyros: { name: 'Penne-Gyros', text: 'Richtig schnell für 12 Sekunden', emoji: '🍝' },
   charly: { name: 'Charly', text: 'Du trinkst 3 Minuten lang doppelt so schnell', emoji: '✨' },
   mett: { name: 'Mettbrötchen', text: 'Eine Minute keine Strafen', emoji: '🥖' },
+  pommes: { name: 'Pommes rot-weiß', text: 'Saugt auf: Blase 3 Striche leerer', emoji: '🍟' },
   wasser: { name: 'Niete: Wasser', text: 'Zählt nicht, muss aber raus', emoji: '💧' },
   cola: { name: 'Niete: Cola', text: 'Zählt nicht, muss aber raus', emoji: '🥤' },
   fanta: { name: 'Niete: Fanta', text: 'Zählt nicht, muss aber raus', emoji: '🍊' },
@@ -62,7 +66,7 @@ export interface Actor {
   /** trinkt gerade eine Niete */
   niete: boolean;
   bladder: number;
-  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett', number>>; // läuft ab um (Zeit)
+  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose', number>>; // läuft ab um (Zeit)
   peeUntil: number;
   caughtUntil: number;
   doorCooldown: number;
@@ -170,6 +174,7 @@ export class Game {
       this.step(b, hooked ? this.coupledInput(b, this.self, { x: 0, y: 0 }) : this.botInput(b, now, dt), dt, now, hooked ? RULES.speed * 1.1 : RULES.botSpeed);
     }
     this.patrol(now);
+    this.updateParade(now, dt);
     this.smoothRemotes(dt);
     this.toasts = this.toasts.filter((t) => t.until > Date.now());
     const s = this.self;
@@ -181,6 +186,64 @@ export class Game {
     if (c.no && c.noUntil > Date.now()) msg.no = c.no;
     if (c.with) msg.li = this.lastInput;
     this.net.push(msg);
+  }
+
+  /* ------------------------------------------------------------ */
+  /* Jahrmarktsbuden und Spielmannszug                               */
+  /* ------------------------------------------------------------ */
+
+  private boothUntil = new Map<string, number>();
+
+  /** Bude, vor der man gerade steht (nur draußen). */
+  boothNear(): { b: Building; wait: number } | null {
+    const a = this.self;
+    if (a.map !== 'stadt' || a.peeUntil > this.now()) return null;
+    for (const b of BUILDINGS) {
+      if (!b.game || !b.door) continue;
+      const f = doorDir(b, b.door);
+      if (Math.hypot(b.door.x + 0.5 + f.ox * 0.9 - a.x, b.door.y + 0.5 + f.oy * 0.9 - a.y) > 1.5) continue;
+      return { b, wait: Math.max(0, Math.ceil(((this.boothUntil.get(b.id) ?? 0) - Date.now()) / 1000)) };
+    }
+    return null;
+  }
+
+  /** Ergebnis eines Mini-Spiels an der Bude. */
+  boothResult(b: Building, won: boolean) {
+    this.boothUntil.set(b.id, Date.now() + RULES.boothCooldown);
+    const a = this.self;
+    if (!won) {
+      this.toast(b.game === 'dosen' ? 'Nicht alle Dosen gefallen' : 'Daneben', 'In 45 Sekunden nochmal', '😅');
+      return;
+    }
+    if (b.game === 'dosen') {
+      if (this.counts()) a.beers += RULES.kurzer;
+      this.toast('Alle Dosen weg!', `Ein Kurzer aufs Haus: +${RULES.kurzer} Bier`, '🥃');
+    } else {
+      a.fx.rose = this.now() + RULES.roseMs;
+      this.toast('Volltreffer! Eine Rose', '30 Sekunden lässt dich das Ordnungsamt in Ruhe', '🌹');
+    }
+  }
+
+  /** Spielmannszug: Ansage, wenn er losgeht, und Freibier fürs Mitlaufen. */
+  paradeAlong = 0;
+  private paradeSeen = -1;
+  private paradePaid = -1;
+  private updateParade(now: number, dt: number) {
+    const p = paradeAt(now);
+    if (!p) return;
+    if (p.marchers.length && this.paradeSeen !== p.id) {
+      this.paradeSeen = p.id;
+      this.paradeAlong = 0;
+      this.toast('Der Spielmannszug kommt!', 'Lauf ein Stück mit, dann gibt es Freibier', '🥁');
+    }
+    const a = this.self;
+    if (!p.marchers.length || a.map !== 'stadt' || this.paradePaid === p.id) return;
+    if (paradeDistance(now, a.x, a.y) <= PARADE_RULES.alongRadius) this.paradeAlong += dt;
+    if (this.paradeAlong >= PARADE_RULES.alongMs) {
+      this.paradePaid = p.id;
+      if (this.counts()) a.beers += 1;
+      this.toast('Mitgelaufen!', 'Freibier vom Spielmannszug: +1 Bier', '🎺');
+    }
   }
 
   /* ------------------------------------------------------------ */
@@ -498,6 +561,8 @@ export class Game {
         return a.bladder < RULES.bladder;
       case 'charly':
         return !(a.fx.charly && a.fx.charly > now + 60000);
+      case 'pommes':
+        return a.bladder >= 3;
       default:
         return true;
     }
@@ -548,6 +613,9 @@ export class Game {
       case 'mett':
         a.fx.mett = now + RULES.mettMs;
         break;
+      case 'pommes':
+        a.bladder = Math.max(0, a.bladder - 3);
+        break;
       case 'runde': {
         const near = [this.self, ...this.bots, ...this.remoteActors()].filter((o) => o.id !== a.id && o.map === a.map && Math.hypot(o.x - a.x, o.y - a.y) <= RULES.rundeRadius);
         if (this.counts()) a.beers += 1 + near.length;
@@ -591,6 +659,10 @@ export class Game {
       a.caughtUntil = now + RULES.caughtCooldown;
       if (a.fx.mett && a.fx.mett > now) {
         if (a === this.self) this.toast('Ordnungsamt drückt ein Auge zu', 'Dank Mettbrötchen', '🥖');
+        continue;
+      }
+      if (a.fx.rose && a.fx.rose > now) {
+        if (a === this.self) this.toast('Ordnungsamt lässt dich laufen', 'Wer eine Rose trägt, ist Gast', '🌹');
         continue;
       }
       const lost = a.drinking > 0 || a.beers > 0;

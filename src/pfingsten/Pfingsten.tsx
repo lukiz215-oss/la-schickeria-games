@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS, SPR_H, SPR_W } from './art';
 import { Game, ITEM_INFO, RULES } from './engine';
-import { DEFAULT_STADT, MAPS, NIETEN, setStadt } from './map';
+import { type Building, DEFAULT_STADT, MAPS, NIETEN, setStadt } from './map';
 import { isCustomMapActive, loadCustomMap, setCustomMapActive } from './custom-map';
 import { FireNet, LocalNet, type Net } from './net';
 import { render, renderOverview, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from './render';
 import { type Bubble, Voice } from './voice';
+import { MiniGame } from './MiniGames';
+import { March } from './music';
+import { PARADE_RULES, paradeDistance } from './parade';
 import './pfingsten.css';
 
 interface Profile {
@@ -218,10 +221,11 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
 const where: Record<keyof typeof ITEM_INFO, string> = {
   bier: 'Liegt in der Stadt herum, frisch gezapft an jedem Tresen.',
   kurzer: 'Am Tresen.',
-  fisch: 'An der Fischbude in der Huntestraße.',
+  fisch: 'An der Fischbude auf dem Markt.',
   gyros: 'Bei Zorbas.',
   charly: 'Selten, nur bei Wirt Thuns in der Brasserie.',
   mett: 'Im Festzelt und im Ratskeller.',
+  pommes: 'An der Pommesbude auf dem Markt.',
   runde: 'Am Tresen im Festzelt und im Ratskeller.',
   wasser: 'Steht zwischen den Bieren.',
   cola: 'Steht zwischen den Bieren.',
@@ -257,6 +261,7 @@ interface Hud {
   standings: Game['standings'];
   drinking: boolean;
   couple: { with: { id: string; name: string } | null; req: { id: string; name: string } | null; incoming: { id: string; name: string }[]; nearby: { id: string; name: string }[] };
+  booth: { b: Building; wait: number } | null;
 }
 
 const ZOOM_KEY = 'gildehausen.zoom';
@@ -278,6 +283,14 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
   const [zoom, setZoomState] = useState(zoomRef.current);
   const overviewRef = useRef(false);
   const [overview, setOverviewState] = useState(false);
+  const playingRef = useRef<Building | null>(null);
+  const [playing, setPlayingState] = useState<Building | null>(null);
+  const setPlaying = (b: Building | null) => {
+    playingRef.current = b;
+    setPlayingState(b);
+  };
+  const marchRef = useRef<March>(new March());
+  const [muted, setMuted] = useState(marchRef.current.muted);
   const setZoom = (z: number) => {
     const v = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(z * 100) / 100));
     zoomRef.current = v;
@@ -325,6 +338,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
     const dpr = () => canvas.width / canvas.clientWidth;
     const down = (e: PointerEvent) => {
       // Mobilgeräte geben Ton erst nach einer Berührung frei
+      marchRef.current.unlock();
       const room = voiceRef.current?.room;
       if (room && !room.canPlaybackAudio) room.startAudio().catch(() => undefined);
       if (overviewRef.current) {
@@ -376,6 +390,8 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
         ix = joy.x;
         iy = joy.y;
       }
+      // An der Bude steht man still, solange das Mini-Spiel läuft
+      if (playingRef.current) ix = iy = 0;
       game.update(dt, { x: ix, y: iy });
       if (overviewRef.current) renderOverview(ctx, game, canvas.width, canvas.height, dpr());
       else render(ctx, game, { W: canvas.width, H: canvas.height, dpr: dpr(), joy, zoom: zoomRef.current });
@@ -388,6 +404,10 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
       if (t - hudAt > 150) {
         hudAt = t;
         setHud(makeHud(game));
+        // Marschmusik: lauter, je näher der Zug ist; drinnen nur gedämpft
+        const pd = paradeDistance(game.now(), game.self.x, game.self.y);
+        const near = Math.max(0, 1 - pd / PARADE_RULES.hearRadius);
+        marchRef.current.setVolume(game.self.map === 'stadt' ? near * near : 0);
         // Video-Chat: Abstände zu den anderen im selben Raum
         const v = voiceRef.current;
         if (v?.room) {
@@ -415,6 +435,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
       removeEventListener('blur', blur);
       lock?.release();
       voiceRef.current?.stop();
+      marchRef.current.stop();
     };
   }, []);
 
@@ -504,8 +525,45 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
             <button class={overview ? 'on' : ''} onClick={() => setOverview(!overview)} aria-label="Übersichtskarte">
               🗺️
             </button>
+            <button
+              onClick={() => {
+                marchRef.current.unlock();
+                marchRef.current.setMuted(!muted);
+                setMuted(!muted);
+              }}
+              aria-label={muted ? 'Musik an' : 'Musik aus'}
+            >
+              {muted ? '🔇' : '🔊'}
+            </button>
           </div>
           {overview && <div class="pf-overview-hint">Übersicht · Tippen schließt</div>}
+          {hud.booth && !playing && (
+            <div class="pf-booth">
+              {hud.booth.wait ? (
+                <span>
+                  {hud.booth.b.name}: wieder in {hud.booth.wait} s
+                </span>
+              ) : (
+                <button
+                  onClick={() => {
+                    marchRef.current.unlock();
+                    setPlaying(hud.booth!.b);
+                  }}
+                >
+                  {hud.booth.b.game === 'dosen' ? '🥫 Dosenwerfen' : '🎯 Schießbude'} spielen
+                </button>
+              )}
+            </div>
+          )}
+          {playing && (
+            <MiniGame
+              game={playing.game!}
+              onDone={(won) => {
+                gameRef.current!.boothResult(playing, won);
+                setPlaying(null);
+              }}
+            />
+          )}
           <CoupleBar c={hud.couple} game={gameRef.current!} online={net.online} />
           {net.online && Voice.available() && (
             <div class="pf-voice">
@@ -630,7 +688,7 @@ function makeHud(g: Game): Hud {
   }
   if (g.phase === 'ended') clock = 'Runde vorbei';
   const fx: Hud['fx'] = [];
-  const emo = { fisch: '🐟', gyros: '🍝', charly: '✨', mett: '🥖' } as const;
+  const emo = { fisch: '🐟', gyros: '🍝', charly: '✨', mett: '🥖', rose: '🌹' } as const;
   for (const k of Object.keys(emo) as (keyof typeof emo)[]) {
     const until = g.self.fx[k];
     if (until && until > now) fx.push({ emoji: emo[k], left: Math.ceil((until - now) / 1000) });
@@ -638,7 +696,7 @@ function makeHud(g: Game): Hud {
   const players = [g.self, ...g.bots, ...g.remoteActors()].map((a) => ({ name: a.name, beers: a.beers, me: a === g.self })).sort((a, b) => b.beers - a.beers);
   const name = (id: string | null) => (id ? { id, name: g.net.others.get(id)?.n ?? g.bots.find((b) => b.id === id)?.name ?? '?' } : null);
   const couple = { with: name(g.couple.with), req: name(g.couple.req), incoming: g.incomingCouple(), nearby: g.couple.with ? [] : g.nearbyForCouple() };
-  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, players, standings: g.standings, drinking: g.self.drinking > 0, couple };
+  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, players, standings: g.standings, drinking: g.self.drinking > 0, couple, booth: g.boothNear() };
 }
 
 function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullable<Game['standings']>; isHost: boolean; onAgain: () => void; onClose: () => void }) {

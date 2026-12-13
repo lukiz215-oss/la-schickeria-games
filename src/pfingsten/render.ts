@@ -1,4 +1,5 @@
 /** Zeichnet die Welt auf das Canvas: Karte, Gegenstände, Figuren, Namen. */
+import { type Instrument, paradeAt } from './parade';
 import { avatarSprite, itemSprite, npcSprite, type NpcKind, paintMap, SPR_DENSITY, SPR_FOOT, SPR_H, SPR_W } from './art';
 import { type Actor, type Game, RULES } from './engine';
 import { BUILDINGS, DOORS, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from './map';
@@ -160,6 +161,27 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
     });
   }
   if (outside) for (const p of g.patrols(now)) list.push({ y: p.y, draw: () => drawSprite(npcSprite('ordnung', p.dir, Math.floor(t / 160) % 2 ? 1 : 2), p.x, p.y) });
+  if (outside) {
+    // Band auf der Bühne
+    const bounce = Math.floor(t / 300) % 2;
+    for (const st of BUILDINGS)
+      if (st.style === 'buehne')
+        [0.25, 0.5, 0.75].forEach((f, i) => {
+          const bx = st.x + st.w * 0.45;
+          const by = st.y + st.h * f + 0.3;
+          list.push({ y: by, draw: () => drawSprite(npcSprite('band', 1, (bounce + i) % 2 ? 1 : 0), bx, by) });
+        });
+    const pz = paradeAt(now);
+    const step = Math.floor(t / 260) % 2 ? 1 : 2;
+    for (const m of pz?.marchers ?? [])
+      list.push({
+        y: m.y,
+        draw: () => {
+          drawSprite(npcSprite('spielmann', m.dir, step), m.x, m.y);
+          drawInstrument(ctx, m.instr, sx(m.x), sy(m.y), ps, m.dir, t);
+        },
+      });
+  }
   for (const n of insideNpcs(me.map, t)) list.push({ y: n.y, draw: () => drawSprite(npcSprite(n.kind, n.dir, n.frame), n.x, n.y) });
   // Eingehakt: goldene Verbindung zwischen den beiden
   const partner = actors.find((a) => a.id === g.couple.with);
@@ -295,5 +317,42 @@ export function renderOverview(ctx: CanvasRenderingContext2D, g: Game, W: number
     ctx.fill();
     ctx.stroke();
     tag(`${p.inside ? '🚪 ' : ''}${isMe ? 'Du' : a.name}`, X(p.x), Y(p.y) - 14 * dpr, isMe ? 'rgba(233,196,106,0.95)' : 'rgba(0,0,0,0.7)', isMe ? '#000' : '#fff');
+  }
+}
+
+/** Instrument vor der Figur eines Spielmanns (in Bildschirm-Pixeln, ps = Pixel je Stadt-Pixel). */
+function drawInstrument(ctx: CanvasRenderingContext2D, instr: Instrument, x: number, y: number, ps: number, dir: number, t: number) {
+  const r = (dx: number, dy: number, w: number, h: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(x + dx * ps, y + dy * ps, w * ps, h * ps);
+  };
+  const back = dir === 3;
+  if (back) return; // von hinten verdeckt der Körper das Instrument
+  switch (instr) {
+    case 'trommel':
+      r(-4, -11, 8, 5, '#f4f4f2');
+      r(-4, -11, 8, 1, '#c8102e');
+      r(-4, -7, 8, 1, '#c8102e');
+      r(-5, -13 - (Math.floor(t / 130) % 2), 1, 3, '#c99a5a');
+      r(4, -13 - (Math.floor(t / 130 + 1) % 2), 1, 3, '#c99a5a');
+      break;
+    case 'pauke':
+      r(-5, -13, 10, 8, '#c8102e');
+      r(-5, -13, 10, 1, '#f4f4f2');
+      r(-1, -11, 2, 4, '#ffd23f');
+      break;
+    case 'floete':
+      r(-1, -19, 7, 1, '#e0e0e0');
+      break;
+    case 'lyra':
+      r(-2, -22, 5, 7, '#d4a73a');
+      r(-1, -21, 3, 5, '#ffe8a8');
+      break;
+    case 'stab': {
+      const up = Math.sin(t / 300) * 2;
+      r(4, -26 + up, 1, 18, '#c0c4c8');
+      r(3, -28 + up, 3, 3, '#d4a73a');
+      break;
+    }
   }
 }
