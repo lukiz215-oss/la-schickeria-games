@@ -45,7 +45,7 @@ export const RULES = {
 };
 
 /** Preise in Schickeria-Talern */
-export const PRICES: Record<ItemKind, number> = { bier: 4, kurzer: 5, wasser: 2, cola: 2, fanta: 2, fisch: 5, gyros: 8, pommes: 4, mett: 4, charly: 15, runde: 20, vape: 8 };
+export const PRICES: Record<ItemKind, number> = { bier: 4, kurzer: 5, wasser: 2, cola: 2, fanta: 2, alster: 3, fisch: 5, gyros: 8, pommes: 4, mett: 4, charly: 15, runde: 20, vape: 8 };
 
 export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen';
 export interface Station {
@@ -70,6 +70,7 @@ export const ITEM_INFO: Record<ItemKind, { name: string; text: string; emoji: st
   mett: { name: 'Mettbrötchen', text: 'Eine Minute keine Strafen', emoji: '🥖' },
   pommes: { name: 'Pommes rot-weiß', text: 'Saugt auf: Blase 3 Striche leerer', emoji: '🍟' },
   wasser: { name: 'Niete: Wasser', text: 'Zählt nicht, muss aber raus', emoji: '💧' },
+  alster: { name: 'Niete: Alster', text: 'Sieht aus wie Bier, zählt aber nicht und muss trotzdem raus', emoji: '🍋' },
   cola: { name: 'Niete: Cola', text: 'Zählt nicht, muss aber raus', emoji: '🥤' },
   fanta: { name: 'Niete: Fanta', text: 'Zählt nicht, muss aber raus', emoji: '🍊' },
   runde: { name: 'Spendierrunde', text: 'Alle in deiner Nähe trinken auf deine Rechnung', emoji: '🍻' },
@@ -492,15 +493,10 @@ export class Game {
       }
     }
 
-    // Toilette
-    if (a.bladder >= RULES.bladder && a.drinking === 0) {
-      const wc = map.wc.find((w) => Math.hypot(w.x - a.x, w.y - a.y) < 1.4);
-      if (wc) {
-        a.peeUntil = now + RULES.peeMs;
-        a.moving = false;
-        if (a === this.self) this.toast('Pinkelpause', '4 Sekunden …', '🚻');
-        return;
-      }
+    // Toilette: mit voller Blase geht es automatisch, sonst per Knopf (pee())
+    if (a.bladder >= RULES.bladder && a.drinking === 0 && this.atWc(a)) {
+      this.startPee(a, now);
+      return;
     }
 
     // Türen
@@ -557,6 +553,7 @@ export class Game {
       case 'wasser':
       case 'cola':
       case 'fanta':
+      case 'alster':
         return a.drinking === 0 && a.bladder < RULES.bladder;
       case 'kurzer':
         return a.bladder < RULES.bladder;
@@ -706,6 +703,23 @@ export class Game {
     }
   }
 
+  private atWc(a: Actor) {
+    return MAPS[a.map].wc.some((w) => Math.hypot(w.x - a.x, w.y - a.y) < 1.4);
+  }
+  private startPee(a: Actor, now: number) {
+    a.peeUntil = now + RULES.peeMs;
+    a.moving = false;
+    if (a === this.self) this.toast('Pinkelpause', '4 Sekunden …', '🚻');
+  }
+  /** Am Klo und etwas in der Blase: dann darf man auch vor der 10 schon gehen. */
+  canPee() {
+    const a = this.self;
+    return a.bladder > 0 && a.drinking === 0 && a.peeUntil <= this.now() && this.atWc(a);
+  }
+  pee() {
+    if (this.canPee()) this.startPee(this.self, this.now());
+  }
+
   /** Bots geben ab und zu ein Bier aus, wenn man neben ihnen steht. */
   private nextGift = Date.now() + 30000;
   private botGifts() {
@@ -732,6 +746,7 @@ export class Game {
       case 'wasser':
       case 'cola':
       case 'fanta':
+      case 'alster':
         a.drinkTotal = RULES.nieteMs;
         a.drinking = a.drinkTotal;
         a.niete = true;

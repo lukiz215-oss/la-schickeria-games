@@ -1917,8 +1917,10 @@ function drawItem(kind: ItemKind): HTMLCanvasElement {
   const P = (x: number, y: number, w: number, h: number, col: string) => R(ctx, x, y, w, h, col);
   switch (kind) {
     case 'bier':
-      P(4, 4, 7, 10, '#f2b632');
-      P(5, 5, 2, 8, '#ffd76a');
+    case 'alster':
+      // Alster sieht fast aus wie Bier, nur heller
+      P(4, 4, 7, 10, kind === 'alster' ? '#f4d46a' : '#f2b632');
+      P(5, 5, 2, 8, kind === 'alster' ? '#fff0a8' : '#ffd76a');
       P(4, 2, 7, 3, '#fffaf0');
       P(3, 3, 2, 2, '#fffaf0');
       P(11, 6, 2, 1, '#e0e0e0');

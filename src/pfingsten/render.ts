@@ -1,8 +1,8 @@
 /** Zeichnet die Welt auf das Canvas: Karte, Gegenstände, Figuren, Namen. */
 import { type Instrument, paradeAt } from './parade';
-import { avatarSprite, itemSprite, npcSprite, type NpcKind, paintMap, SPR_DENSITY, SPR_FOOT, SPR_H, SPR_W } from './art';
+import { avatarSprite, itemSprite, type Look, npcSprite, type NpcKind, paintMap, SPR_DENSITY, SPR_FOOT, SPR_H, SPR_W } from './art';
 import { type Actor, type Game, RULES } from './engine';
-import { BUILDINGS, DOORS, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from './map';
+import { BUILDINGS, DOORS, hash, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from './map';
 
 const statics = new Map<MapId, { v: number; c: HTMLCanvasElement }>();
 function staticOf(id: MapId) {
@@ -190,6 +190,24 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
       });
   }
   for (const n of insideNpcs(me.map, t)) list.push({ y: n.y, draw: () => drawSprite(npcSprite(n.kind, n.dir, n.frame), n.x, n.y) });
+  // Tanzende Menge vor der Bühne im Festzelt
+  if (me.map === 'zelt')
+    for (const d of DANCERS) {
+      const ph = t / 260 + d.seed * 6;
+      const hop = Math.max(0, Math.sin(ph)) * 0.18;
+      const x = d.x + Math.sin(ph * 0.5) * 0.12;
+      list.push({ y: d.y, draw: () => drawSprite(avatarSprite(d.look, d.dir, Math.floor(ph) % 2 ? 1 : 2, d.drink), x, d.y - hop) });
+    }
+  // Spucker draußen: zwei bei den Autos am Festzelt, einer am Ausgang oben rechts
+  if (outside)
+    for (const s of SPUCKER)
+      list.push({
+        y: s.y,
+        draw: () => {
+          drawSprite(avatarSprite(s.look, s.dir, 0, false), s.x, s.y);
+          drawPuke(ctx, sx(s.x + (s.dir === 1 ? -0.45 : 0.45)), sy(s.y), ps, t + s.seed * 900);
+        },
+      });
   // Eingehakt: goldene Verbindung zwischen den beiden
   const partner = actors.find((a) => a.id === g.couple.with);
   if (partner && Math.hypot(partner.x - me.x, partner.y - me.y) < 4) {
@@ -477,4 +495,54 @@ function kinoLeinwand(ctx: CanvasRenderingContext2D, sx: (x: number) => number, 
   ctx.textBaseline = 'middle';
   ctx.font = `800 ${Math.round(12 * u)}px -apple-system, system-ui, sans-serif`;
   ctx.fillText('LILI-KINO', x0 + w / 2, y0 + h / 2);
+}
+
+/** Feste Menge vor der Festzelt-Bühne (Bühne liegt unten, alle schauen nach vorn). */
+const DANCERS = (() => {
+  const out: { x: number; y: number; look: Look; dir: number; drink: boolean; seed: number }[] = [];
+  let k = 0;
+  for (let row = 0; row < 3; row++)
+    for (let i = 0; i < 6 + row; i++) {
+      const seed = hash(i, row, 97);
+      out.push({
+        x: 10.2 + i * (11 / (5 + row)) + (seed - 0.5) * 0.5,
+        y: 13.2 + row * 0.95 + (hash(row, i, 3) - 0.5) * 0.3,
+        look: { g: k % 5 === 4 ? 'o' : k % 2 ? 'w' : 'm', flower: k % 5, hair: (k * 3) % 5, skin: (k * 7) % 4 },
+        dir: 0,
+        drink: seed > 0.55,
+        seed,
+      });
+      k++;
+    }
+  return out;
+})();
+
+const SPUCKER: { x: number; y: number; dir: number; look: Look; seed: number }[] = [
+  { x: 62.6, y: 59.4, dir: 2, look: { g: 'm', flower: 1, hair: 2, skin: 1 }, seed: 0.1 },
+  { x: 69.4, y: 59.4, dir: 1, look: { g: 'w', flower: 4, hair: 0, skin: 0 }, seed: 0.6 },
+  { x: 79.4, y: 43.6, dir: 2, look: { g: 'm', flower: 3, hair: 3, skin: 2 }, seed: 0.35 },
+];
+
+/** Comic-Pfütze mit Tropfen, wer zu viel hatte. */
+function drawPuke(ctx: CanvasRenderingContext2D, X: number, Y: number, ps: number, t: number) {
+  const s = ps;
+  ctx.fillStyle = 'rgba(166, 196, 60, 0.85)';
+  ctx.beginPath();
+  ctx.ellipse(X + 3 * s, Y + 1 * s, 6 * s, 2.4 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(206, 226, 110, 0.9)';
+  ctx.beginPath();
+  ctx.ellipse(X + 1.5 * s, Y + 0.5 * s, 2.4 * s, 1 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const ph = (t / 700) % 1;
+  if (ph < 0.6) {
+    // Schwall in Bögen
+    for (let k = 0; k < 4; k++) {
+      const f = (ph / 0.6 + k * 0.22) % 1;
+      ctx.fillStyle = 'rgba(176, 206, 70, 0.95)';
+      ctx.beginPath();
+      ctx.arc(X + f * 3 * s, Y - 14 * s + f * f * 14 * s, (1.4 - f * 0.5) * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 }
