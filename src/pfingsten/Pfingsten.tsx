@@ -198,7 +198,7 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
       <div class="card pf-help">
         <span class="label">Spezials</span>
         <p>
-          <b>🪙 Schickeria-Taler</b> Jeder startet mit {RULES.startTaler} Talern. Am Tresen, an den Buden und am Automaten wird bezahlt. Neues Geld gibt es an der V-Bank (Glücksrad und Quiz, je alle 2 Minuten), beim Bier zapfen in der Brasserie und an den Jahrmarktsbuden ({RULES.boothCost} Taler Einsatz, {RULES.boothWin[0]} bis {RULES.boothWin[1]} Taler Gewinn). Ab und zu steht ein Freibier herum oder ein Gildebruder gibt eins aus.
+          <b>🪙 Schickeria-Taler</b> Jeder startet mit {RULES.startTaler} Talern. Am Tresen, an den Buden und am Automaten wird bezahlt. Neues Geld gibt es an der V-Bank (Glücksrad und Quiz, je alle 2 Minuten), bei den Jobs (💼 Bier zapfen in der Brasserie, Gläser spülen im Festzelt, Fischbrötchen verkaufen an der Fischbude) und an den Jahrmarktsbuden ({RULES.boothCost} Taler Einsatz, {RULES.boothWin[0]} bis {RULES.boothWin[1]} Taler Gewinn). Ab und zu steht ein Freibier herum oder ein Gildebruder gibt eins aus.
         </p>
         {(Object.keys(ITEM_INFO) as (keyof typeof ITEM_INFO)[]).filter((k) => !NIETEN.includes(k)).map((k) => (
           <p key={k}>
@@ -802,4 +802,6 @@ const STATION_LABEL: Record<Station['game'], string> = {
   rad: '🎡 Glücksrad',
   quiz: '❓ Quiz',
   zapfen: '🍺 Job: Bier zapfen',
+  spuelen: '🫧 Job: Gläser spülen',
+  fischjob: '🐟 Job: Fischbrötchen verkaufen',
 };

@@ -47,7 +47,7 @@ export const RULES = {
 /** Preise in Schickeria-Talern */
 export const PRICES: Record<ItemKind, number> = { bier: 4, kurzer: 5, wasser: 2, cola: 2, fanta: 2, alster: 3, fisch: 5, gyros: 8, pommes: 4, mett: 4, charly: 15, runde: 20, vape: 8 };
 
-export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen';
+export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen' | 'spuelen' | 'fischjob';
 export interface Station {
   id: string;
   game: StationGame;
@@ -56,8 +56,13 @@ export interface Station {
   /** Sekunden bis zum nächsten Versuch, 0 = jetzt */
   wait: number;
 }
-/** Zapfhahn für den Job in der Brasserie (Stehplatz am Durchgang der Theke) */
-const ZAPF_SPOT = { map: 'brasserie', x: 8.5, y: 9.5 };
+/** Mini-Jobs: hier verdient man Taler. Werden auf der Karte und in der Übersicht markiert. */
+export const JOBS: { id: string; game: StationGame; name: string; map: MapId; x: number; y: number }[] = [
+  { id: 'zapfen', game: 'zapfen', name: 'Job: Bier zapfen', map: 'brasserie', x: 8.5, y: 9.5 },
+  { id: 'spuelen', game: 'spuelen', name: 'Job: Gläser spülen', map: 'zelt', x: 10.5, y: 3.5 },
+  { id: 'fischjob', game: 'fischjob', name: 'Job: Fischbrötchen verkaufen', map: 'stadt', x: 14.5, y: 30.5 },
+];
+export const isJob = (g: StationGame) => JOBS.some((j) => j.game === g);
 
 const rnd = ([a, b]: number[]) => a + Math.floor(Math.random() * (b - a + 1));
 
@@ -630,7 +635,8 @@ export class Game {
   stationsNear(): Station[] {
     const a = this.self;
     if (a.peeUntil > this.now()) return [];
-    if (a.map === ZAPF_SPOT.map) return Math.hypot(a.x - ZAPF_SPOT.x, a.y - ZAPF_SPOT.y) <= 1.4 ? [{ id: 'zapfen', game: 'zapfen', name: 'Bier zapfen', cost: 0, wait: this.wait('zapfen') }] : [];
+    const job = JOBS.find((j) => j.map === a.map && Math.hypot(a.x - j.x, a.y - j.y) <= 1.4);
+    if (job) return [{ id: job.id, game: job.game, name: job.name, cost: 0, wait: this.wait(job.id) }];
     if (a.map !== 'stadt') return [];
     for (const b of BUILDINGS) {
       if (!b.game || !b.door) continue;
@@ -660,7 +666,7 @@ export class Game {
   /** Ergebnis einer Station. amount: Betrag vom Glücksrad oder Güte beim Zapfen (0 bis 1). */
   stationResult(st: Station, won: boolean, amount = 0) {
     const a = this.self;
-    const cool = st.game === 'rad' || st.game === 'quiz' ? RULES.bankCooldown : st.game === 'zapfen' ? RULES.jobCooldown : RULES.boothCooldown;
+    const cool = st.game === 'rad' || st.game === 'quiz' ? RULES.bankCooldown : isJob(st.game) ? RULES.jobCooldown : RULES.boothCooldown;
     this.stationUntil.set(st.id, Date.now() + cool);
     const pay = (n: number, text: string, emoji: string) => {
       a.taler += n;
@@ -681,10 +687,14 @@ export class Game {
         if (won) pay(rnd(RULES.bankWin), 'Richtig!', '🧠');
         else this.toast('Leider falsch', 'In 2 Minuten nochmal', '🤔', true);
         return;
-      case 'zapfen': {
+      case 'zapfen':
+      case 'spuelen':
+      case 'fischjob': {
         const n = Math.round(RULES.jobWin[0] + (RULES.jobWin[1] - RULES.jobWin[0]) * amount);
-        if (won) pay(n, amount > 0.85 ? 'Perfekt gezapft!' : 'Gut gezapft', '🍺');
-        else this.toast('Daneben gezapft', 'In einer Minute nochmal', '🫗', true);
+        const good = { zapfen: ['Perfekt gezapft!', 'Gut gezapft', '🍺'], spuelen: ['Blitzblank!', 'Gläser sauber', '✨'], fischjob: ['Bester Verkäufer!', 'Gut verkauft', '🐟'] }[st.game];
+        const bad = { zapfen: 'Daneben gezapft', spuelen: 'Zu viele Gläser dreckig', fischjob: 'Kaum was verkauft' }[st.game];
+        if (won) pay(n, amount > 0.85 ? good[0] : good[1], good[2]);
+        else this.toast(bad, 'In einer Minute nochmal', '😅', true);
         return;
       }
       default:

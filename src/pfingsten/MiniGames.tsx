@@ -9,15 +9,17 @@ const W = 320;
 const H = 420;
 
 type Done = (won: boolean, amount?: number) => void;
-export type MiniGameId = 'dosen' | 'schiessen' | 'rad' | 'zapfen' | 'quiz';
+export type MiniGameId = 'dosen' | 'schiessen' | 'rad' | 'zapfen' | 'quiz' | 'spuelen' | 'fischjob';
 
-const TITLE: Record<MiniGameId, string> = { dosen: '🥫 Dosenwerfen', schiessen: '🎯 Schießbude', rad: '🎡 Glücksrad', zapfen: '🍺 Bier zapfen', quiz: '❓ Quiz' };
+const TITLE: Record<MiniGameId, string> = { dosen: '🥫 Dosenwerfen', schiessen: '🎯 Schießbude', rad: '🎡 Glücksrad', zapfen: '🍺 Bier zapfen', quiz: '❓ Quiz', spuelen: '🫧 Gläser spülen', fischjob: '🐟 Fischbrötchen verkaufen' };
 const HELP: Record<MiniGameId, string> = {
   dosen: 'Wisch nach oben, um zu werfen. 3 Bälle für 6 Dosen.',
   schiessen: 'Ziel mit dem Finger, loslassen schießt. 3 Treffer aus 5 Schuss.',
   rad: 'Wisch über das Rad, um es anzuschubsen.',
   zapfen: 'Finger drauf halten zum Zapfen, loslassen, wenn Bier und Schaum genau bis zum Eichstrich gehen.',
   quiz: '',
+  spuelen: 'Reib mit dem Finger über die Gläser, bis sie glänzen. 15 Sekunden.',
+  fischjob: 'Tipp auf das Brötchen, das der Kunde will. 20 Sekunden.',
 };
 
 export function MiniGame({ game, onDone }: { game: MiniGameId; onDone: Done }) {
@@ -44,7 +46,7 @@ export function MiniGame({ game, onDone }: { game: MiniGameId; onDone: Done }) {
       const r = c.getBoundingClientRect();
       return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
     };
-    const f = { dosen, schiessen, rad, zapfen }[game];
+    const f = { dosen, schiessen, rad, zapfen, spuelen, fischjob }[game];
     return f(ctx, c, pos, setLeft, setMsg, finish);
   }, []);
 
@@ -672,5 +674,218 @@ function zapfen(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, _pos: Pos, 
     c.removeEventListener('pointerdown', down);
     c.removeEventListener('pointerup', up);
     c.removeEventListener('pointercancel', up);
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Job: Gläser spülen im Festzelt                                       */
+/* ------------------------------------------------------------------ */
+
+function spuelen(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, pos: Pos, _setLeft: (n: number) => void, setMsg: (s: string) => void, finish: Done) {
+  const glasses = Array.from({ length: 6 }, (_, i) => ({ x: 60 + (i % 3) * 100, y: 140 + Math.floor(i / 3) * 150, dirt: 1, spots: Array.from({ length: 7 }, () => ({ dx: (Math.random() - 0.5) * 40, dy: (Math.random() - 0.5) * 70, r: 4 + Math.random() * 6 })) }));
+  const end = performance.now() + 15000;
+  let over = false;
+  let raf = 0;
+  let rub: { x: number; y: number } | null = null;
+  const draw = (now: number) => {
+    ctx.fillStyle = '#8d8f91';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#5f8fb0';
+    ctx.fillRect(10, 60, W - 20, H - 80);
+    // Schaum
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let k = 0; k < 18; k++) {
+      ctx.beginPath();
+      ctx.arc(20 + ((k * 53) % (W - 40)), 70 + ((k * 37) % 40), 8 + (k % 3) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const g of glasses) {
+      ctx.fillStyle = 'rgba(230,245,255,0.35)';
+      ctx.fillRect(g.x - 26, g.y - 50, 52, 100);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(g.x - 26, g.y - 50, 52, 100);
+      ctx.strokeRect(g.x + 26, g.y - 25, 12, 40);
+      for (const sp of g.spots) {
+        ctx.fillStyle = `rgba(110, 80, 40, ${0.85 * g.dirt})`;
+        ctx.beginPath();
+        ctx.arc(g.x + sp.dx, g.y + sp.dy, sp.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (g.dirt <= 0.05) {
+        ctx.fillStyle = '#fff';
+        ctx.font = '700 22px -apple-system, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('✨', g.x + 14, g.y - 34);
+      }
+    }
+    const left = Math.max(0, Math.ceil((end - now) / 1000));
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 20px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`⏱ ${left} s`, 14, 34);
+    ctx.textAlign = 'right';
+    ctx.fillText(`${glasses.filter((g) => g.dirt <= 0.05).length} / 6 sauber`, W - 14, 34);
+  };
+  const loop = (t: number) => {
+    if (!over && t >= end) {
+      over = true;
+      const clean = glasses.filter((g) => g.dirt <= 0.05).length;
+      setMsg(`${clean} von 6 Gläsern sauber`);
+      finish(clean >= 3, clean / 6);
+    }
+    draw(t);
+    raf = requestAnimationFrame(loop);
+  };
+  const down = (e: PointerEvent) => {
+    rub = pos(e);
+    c.setPointerCapture(e.pointerId);
+  };
+  const move = (e: PointerEvent) => {
+    if (!rub || over) return;
+    const p = pos(e);
+    const d = Math.hypot(p.x - rub.x, p.y - rub.y);
+    for (const g of glasses) if (Math.abs(p.x - g.x) < 34 && Math.abs(p.y - g.y) < 56) g.dirt = Math.max(0, g.dirt - d / 260);
+    rub = p;
+    if (glasses.every((g) => g.dirt <= 0.05)) {
+      over = true;
+      setMsg('Alle 6 blitzblank!');
+      finish(true, 1);
+    }
+  };
+  const up = () => {
+    rub = null;
+  };
+  c.addEventListener('pointerdown', down);
+  c.addEventListener('pointermove', move);
+  c.addEventListener('pointerup', up);
+  c.addEventListener('pointercancel', up);
+  raf = requestAnimationFrame(loop);
+  return () => {
+    cancelAnimationFrame(raf);
+    c.removeEventListener('pointerdown', down);
+    c.removeEventListener('pointermove', move);
+    c.removeEventListener('pointerup', up);
+    c.removeEventListener('pointercancel', up);
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Job: Fischbrötchen verkaufen an der Fischbude                        */
+/* ------------------------------------------------------------------ */
+
+const FISCH = [
+  { name: 'Matjes', col: '#c46a6a' },
+  { name: 'Bismarck', col: '#d9c9a0' },
+  { name: 'Backfisch', col: '#d99a3a' },
+];
+
+function fischjob(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, pos: Pos, _setLeft: (n: number) => void, setMsg: (s: string) => void, finish: Done) {
+  const end = performance.now() + 20000;
+  const GOAL = 8;
+  let sold = 0;
+  let missed = 0;
+  let want = Math.floor(Math.random() * 3);
+  let flash: { ok: boolean; until: number } | null = null;
+  let over = false;
+  let raf = 0;
+  const btn = (i: number) => ({ x: 14 + i * 100, y: 320, w: 92, h: 80 });
+  const bun = (x: number, y: number, k: number, s = 1) => {
+    ctx.fillStyle = '#e0b878';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 38 * s, 16 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = FISCH[k].col;
+    ctx.fillRect(x - 32 * s, y - 4 * s, 64 * s, 8 * s);
+    ctx.fillStyle = '#5aa04a';
+    ctx.fillRect(x - 28 * s, y + 3 * s, 56 * s, 3 * s);
+  };
+  const draw = (now: number) => {
+    ctx.fillStyle = '#f4f1ea';
+    ctx.fillRect(0, 0, W, H);
+    for (let k = 0; k < W; k += 24) {
+      ctx.fillStyle = '#1f5fae';
+      ctx.fillRect(k, 0, 12, 40);
+    }
+    // Kunde mit Sprechblase
+    ctx.fillStyle = '#2a2a2a';
+    ctx.fillRect(W / 2 - 30, 120, 60, 90);
+    ctx.fillStyle = '#f1c7a3';
+    ctx.beginPath();
+    ctx.arc(W / 2, 100, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.fillRect(W / 2 - 22, 58, 44, 22);
+    ctx.fillRect(W / 2 - 30, 78, 60, 5);
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(W / 2 + 34, 56, 110, 64, 12);
+    ctx.fill();
+    ctx.stroke();
+    bun(W / 2 + 89, 80, want, 0.55);
+    ctx.fillStyle = '#222';
+    ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Einmal ${FISCH[want].name}!`, W / 2 + 89, 108);
+    // Tresen
+    ctx.fillStyle = '#8a5a32';
+    ctx.fillRect(0, 230, W, 70);
+    ctx.fillStyle = '#d9d4c8';
+    ctx.fillRect(0, 230, W, 8);
+    for (let i = 0; i < 3; i++) {
+      const b = btn(i);
+      ctx.fillStyle = '#fffaf0';
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.w, b.h, 12);
+      ctx.fill();
+      bun(b.x + b.w / 2, b.y + 30, i, 0.95);
+      ctx.fillStyle = '#222';
+      ctx.font = '700 13px -apple-system, system-ui, sans-serif';
+      ctx.fillText(FISCH[i].name, b.x + b.w / 2, b.y + 68);
+    }
+    if (flash && flash.until > now) {
+      ctx.fillStyle = flash.ok ? 'rgba(47,122,52,0.35)' : 'rgba(200,30,40,0.35)';
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.fillStyle = '#1a1208';
+    ctx.font = '800 18px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`⏱ ${Math.max(0, Math.ceil((end - now) / 1000))} s`, 12, 66);
+    ctx.textAlign = 'left';
+    ctx.fillText(`🐟 ${sold} / ${GOAL}`, 12, 92);
+  };
+  const stop = (now: number) => {
+    over = true;
+    const q = Math.min(1, sold / GOAL) * Math.max(0.5, 1 - missed * 0.1);
+    setMsg(`${sold} Brötchen verkauft${missed ? `, ${missed} falsch` : ''}`);
+    finish(sold >= 3, q);
+    void now;
+  };
+  const loop = (t: number) => {
+    if (!over && t >= end) stop(t);
+    draw(t);
+    raf = requestAnimationFrame(loop);
+  };
+  const down = (e: PointerEvent) => {
+    if (over) return;
+    const p = pos(e);
+    for (let i = 0; i < 3; i++) {
+      const b = btn(i);
+      if (p.x < b.x || p.x > b.x + b.w || p.y < b.y || p.y > b.y + b.h) continue;
+      const ok = i === want;
+      if (ok) sold++;
+      else missed++;
+      flash = { ok, until: performance.now() + 200 };
+      want = Math.floor(Math.random() * 3);
+      if (sold >= GOAL) stop(performance.now());
+    }
+  };
+  c.addEventListener('pointerdown', down);
+  raf = requestAnimationFrame(loop);
+  return () => {
+    cancelAnimationFrame(raf);
+    c.removeEventListener('pointerdown', down);
   };
 }

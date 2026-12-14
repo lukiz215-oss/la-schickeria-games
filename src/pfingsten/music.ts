@@ -174,7 +174,7 @@ export class March {
 
 /** Lieder, die in den Lokalen laufen (Dateien in public/musik/). */
 export const ROOM_SONGS: Partial<Record<string, string[]>> = {
-  brasserie: ['la-schickeria-ist-schoen.mp3', 'thunsi.mp3', 'zapfhahntherapie.mp3'],
+  brasserie: ['thunsi.mp3', 'la-schickeria-ist-schoen.mp3', 'zapfhahntherapie.mp3'],
   zelt: ['wildeshausen-unsere-heimat.mp3'],
   /** läuft, solange man vapt und kein Lokal eigene Musik hat */
   vape: ['vapinator.mp3'],

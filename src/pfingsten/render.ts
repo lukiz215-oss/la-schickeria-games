@@ -1,7 +1,7 @@
 /** Zeichnet die Welt auf das Canvas: Karte, Gegenstände, Figuren, Namen. */
 import { type Instrument, paradeAt } from './parade';
 import { avatarSprite, itemSprite, type Look, npcSprite, type NpcKind, paintMap, SPR_DENSITY, SPR_FOOT, SPR_H, SPR_W } from './art';
-import { type Actor, type Game, RULES } from './engine';
+import { type Actor, type Game, JOBS, RULES } from './engine';
 import { BUILDINGS, DOORS, hash, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from './map';
 
 const statics = new Map<MapId, { v: number; c: HTMLCanvasElement }>();
@@ -116,6 +116,16 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   if (srcW > 0 && srcH > 0) ctx.drawImage(st, srcX, srcY, srcW, srcH, Math.round(srcX * k - camX), Math.round(srcY * k - camY), srcW * k, srcH * k);
 
   if (me.map === 'brasserie') brasserieDeko(ctx, sx, sy, tile);
+  // Job-Plätze: goldener Leuchtring am Boden
+  for (const j of JOBS) {
+    if (j.map !== me.map) continue;
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 300);
+    ctx.strokeStyle = `rgba(255, 210, 90, ${0.5 + 0.4 * pulse})`;
+    ctx.lineWidth = Math.max(2, tile / 12);
+    ctx.beginPath();
+    ctx.ellipse(sx(j.x), sy(j.y) + tile * 0.1, tile * (0.45 + 0.08 * pulse), tile * (0.22 + 0.04 * pulse), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   if (me.map === 'kino') kinoLeinwand(ctx, sx, sy, tile, Date.now());
 
   const now = g.now();
@@ -253,6 +263,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
       tag(b.name, X, Y, b.door ? 'rgba(20,16,10,0.82)' : 'rgba(20,16,10,0.55)', b.door ? '#f6dfa0' : '#ddd');
     }
   else for (const w of map.wc) tag('WC', sx(w.x), sy(w.y) - 0.2 * tile, 'rgba(20,16,10,0.75)', '#9fd3ff');
+  for (const j of JOBS) if (j.map === me.map) tag(`💼 ${j.name}`, sx(j.x), sy(j.y) - 1.1 * tile, 'rgba(233,196,106,0.95)', '#1a1208');
 
   for (const a of actors) {
     const X = sx(a.x);
@@ -316,7 +327,12 @@ export function renderOverview(ctx: CanvasRenderingContext2D, g: Game, W: number
     ctx.fillText(text, x, y + 1);
   };
   // Lokale
-  for (const b of BUILDINGS) if (b.door) tag(b.name.split(' · ')[0], X(b.x + b.w / 2), Y(b.y + b.h / 2), 'rgba(20,16,10,0.8)', '#f6dfa0', Math.round(fs * 0.9));
+  for (const b of BUILDINGS) {
+    if (!b.door) continue;
+    const extra = (JOBS.some((j) => j.map === b.interior) ? ' 💼' : '') + (b.game === 'bank' ? ' 🪙' : '');
+    tag(b.name.split(' · ')[0] + extra, X(b.x + b.w / 2), Y(b.y + b.h / 2), 'rgba(20,16,10,0.8)', '#f6dfa0', Math.round(fs * 0.9));
+  }
+  for (const j of JOBS) if (j.map === 'stadt') tag('💼 Job', X(j.x), Y(j.y), 'rgba(233,196,106,0.95)', '#1a1208', Math.round(fs * 0.9));
   // Streife
   for (const p of g.patrols(g.now())) {
     ctx.fillStyle = '#ff453a';
