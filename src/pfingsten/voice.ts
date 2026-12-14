@@ -6,6 +6,13 @@ import { type LocalVideoTrack, type RemoteParticipant, type RemoteTrack, Room, R
 import { LIVEKIT_TOKEN_URL } from './livekit-config';
 
 export const VOICE_NEAR = 2.5; // Kacheln: ab hier verbunden
+
+/** Gesprächsräume: Wer drin steht, spricht mit allen anderen im selben Raum, egal wie weit weg. */
+export const TALK_ROOMS: { id: string; name: string; map: string; x0: number; y0: number; x1: number; y1: number }[] = [
+  { id: 'brasserie-raum', name: 'Brasserie-Nebenraum', map: 'brasserie', x0: 8, y0: 23, x1: 19, y1: 26 },
+];
+export const talkRoomAt = (map: string, x: number, y: number) =>
+  TALK_ROOMS.find((r) => r.map === map && x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1);
 export const VOICE_FAR = 3.5; // Kacheln: ab hier wieder getrennt
 
 export interface Bubble {

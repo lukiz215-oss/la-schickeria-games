@@ -5,7 +5,7 @@ import { DEFAULT_STADT, MAPS, NIETEN, setStadt } from './map';
 import { isCustomMapActive, loadCustomMap, setCustomMapActive } from './custom-map';
 import { FireNet, LocalNet, type Net } from './net';
 import { render, renderOverview, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from './render';
-import { type Bubble, Voice } from './voice';
+import { type Bubble, talkRoomAt, Voice } from './voice';
 import { MiniGame } from './MiniGames';
 import { March, RoomMusic } from './music';
 import { filmSource } from './kino-config';
@@ -215,6 +215,18 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
           <b>🚻 Pinkelpause</b> Nach {RULES.bladder} Getränken ist die Blase voll. Am Klo kannst du auch vorher schon per Knopf gehen. Mit voller Blase gibt es erst nach dem Klo (Dixi am Gildeplatz oder WC drinnen) wieder Bier.
         </p>
         <p>
+          <b>🍻 Runde schmeißen</b> Mit dem 🍻-Knopf links zahlst du {RULES.rundePerHead} Taler pro Kopf, und alle im selben Raum (draußen alle in der Nähe) bekommen ein Bier. Danach eine Minute Pause.
+        </p>
+        <p>
+          <b>🥴 Pegel</b> Ab {RULES.pegelFrom} Bieren schwankt die Steuerung leicht, mit jedem weiteren Bier etwas mehr.
+        </p>
+        <p>
+          <b>💃 Tanzen</b> Vor der Bühne im Festzelt kannst du mittanzen. Alle anderen sehen dich tanzen.
+        </p>
+        <p>
+          <b>🎙️ Gesprächsraum</b> Im Nebenraum der Brasserie hören sich beim Video-Chat alle, die drin sind, egal wie weit weg.
+        </p>
+        <p>
           <b>🚨 Ordnungsamt</b> Die Streife dreht ihre Runde durch die Stadt. Wer ihr in die Arme läuft, verliert ein Bier.
         </p>
       </div>
@@ -272,6 +284,10 @@ interface Hud {
   shop: ReturnType<Game['shopNear']>;
   taler: number;
   canPee: boolean;
+  round: { mates: number; cost: number; why: string };
+  pegel: number;
+  floor: boolean;
+  dancing: boolean;
 }
 
 const ZOOM_KEY = 'gildehausen.zoom';
@@ -427,7 +443,13 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
         if (v?.room) {
           const me = game.self;
           const dist = new Map<string, number>();
-          for (const o of game.remoteActors()) if (o.map === me.map) dist.set(o.id, Math.hypot(o.x - me.x, o.y - me.y));
+          const myRoom = talkRoomAt(me.map, me.x, me.y);
+          for (const o of game.remoteActors()) {
+            if (o.map !== me.map) continue;
+            // Gesprächsraum: alle darin sind miteinander verbunden
+            const same = myRoom && talkRoomAt(o.map, o.x, o.y) === myRoom;
+            dist.set(o.id, same ? 0 : Math.hypot(o.x - me.x, o.y - me.y));
+          }
           // Eingehakt: immer verbunden und voll zu hören, auch in verschiedenen Räumen
           if (game.couple.with) dist.set(game.couple.with, 0);
           v.update(dist);
@@ -496,6 +518,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
             <div class="pf-score">
               <span>🍺</span>
               <b>{hud.beers}</b>
+              {hud.pegel > 0 && <span title="Pegel: die Steuerung schwankt">{hud.pegel >= 0.3 ? '🥴' : '🙂'}</span>}
             </div>
             <div class="pf-score pf-taler" title="Schickeria-Taler">
               <span>🪙</span>
@@ -541,6 +564,14 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
             <button onClick={() => setZoom(zoom / 1.2)} aria-label="Weiter weg" disabled={overview || zoom <= ZOOM_MIN}>
               －
             </button>
+            <button
+              class={`pf-runde ${hud.round.why ? 'dim' : ''}`}
+              onClick={() => gameRef.current!.throwRound()}
+              aria-label="Runde schmeißen"
+              title={hud.round.why || `Runde für ${hud.round.mates + 1} · ${hud.round.cost} Taler`}
+            >
+              🍻{!hud.round.why && <small>{hud.round.cost}</small>}
+            </button>
             <button class={overview ? 'on' : ''} onClick={() => setOverview(!overview)} aria-label="Übersichtskarte">
               🗺️
             </button>
@@ -580,12 +611,23 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               )}
             </div>
           )}
+          {!playing && hud.floor && !hud.canPee && (
+            <div class="pf-booth">
+              {hud.dancing ? (
+                <button onClick={() => gameRef.current!.setDancing(false)}>🛑 Aufhören zu tanzen</button>
+              ) : (
+                <button onClick={() => gameRef.current!.setDancing(true)} disabled={hud.drinking}>
+                  💃 Mittanzen
+                </button>
+              )}
+            </div>
+          )}
           {!playing && hud.canPee && (
             <div class="pf-booth">
               <button onClick={() => gameRef.current!.pee()}>🚻 Aufs Klo</button>
             </div>
           )}
-          {!playing && !hud.canPee && !hud.stations.length && hud.shop && (
+          {!playing && !hud.canPee && !hud.floor && !hud.stations.length && hud.shop && (
             <div class="pf-booth">
               {hud.shop.why ? (
                 <span>
@@ -745,7 +787,7 @@ function makeHud(g: Game): Hud {
   const players = [g.self, ...g.bots, ...g.remoteActors()].map((a) => ({ name: a.name, beers: a.beers, me: a === g.self })).sort((a, b) => b.beers - a.beers);
   const name = (id: string | null) => (id ? { id, name: g.net.others.get(id)?.n ?? g.bots.find((b) => b.id === id)?.name ?? '?' } : null);
   const couple = { with: name(g.couple.with), req: name(g.couple.req), incoming: g.incomingCouple(), nearby: g.couple.with ? [] : g.nearbyForCouple() };
-  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, kino: g.self.map === 'kino', players, standings: g.standings, drinking: g.self.drinking > 0, couple, stations: g.stationsNear(), shop: g.shopNear(), taler: g.self.taler, canPee: g.canPee() };
+  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, kino: g.self.map === 'kino', players, standings: g.standings, drinking: g.self.drinking > 0, couple, stations: g.stationsNear(), shop: g.shopNear(), taler: g.self.taler, canPee: g.canPee(), round: g.roundInfo(), pegel: g.pegelLevel(), floor: g.onDanceFloor(), dancing: !!g.self.fx.dance };
 }
 
 function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullable<Game['standings']>; isHost: boolean; onAgain: () => void; onClose: () => void }) {

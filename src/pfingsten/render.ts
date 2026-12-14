@@ -2,6 +2,7 @@
 import { type Instrument, paradeAt } from './parade';
 import { avatarSprite, itemSprite, type Look, npcSprite, type NpcKind, paintMap, SPR_DENSITY, SPR_FOOT, SPR_H, SPR_W } from './art';
 import { type Actor, type Game, JOBS, RULES } from './engine';
+import { TALK_ROOMS } from './voice';
 import { BUILDINGS, DOORS, hash, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from './map';
 
 const statics = new Map<MapId, { v: number; c: HTMLCanvasElement }>();
@@ -127,6 +128,15 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
     ctx.stroke();
   }
   if (me.map === 'kino') kinoLeinwand(ctx, sx, sy, tile, Date.now());
+  // Gesprächsräume: dezenter Teppichrahmen
+  for (const tr of TALK_ROOMS) {
+    if (tr.map !== me.map) continue;
+    ctx.strokeStyle = 'rgba(120, 200, 255, 0.35)';
+    ctx.lineWidth = Math.max(2, tile / 14);
+    ctx.setLineDash([tile / 4, tile / 6]);
+    ctx.strokeRect(sx(tr.x0) + tile * 0.1, sy(tr.y0) + tile * 0.1, (tr.x1 - tr.x0) * tile - tile * 0.2, (tr.y1 - tr.y0) * tile - tile * 0.2);
+    ctx.setLineDash([]);
+  }
 
   const now = g.now();
   const t = Date.now();
@@ -171,8 +181,16 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
     list.push({
       y: a.y,
       draw: () => {
-        const frame = a.moving ? (Math.floor(a.anim / 140) % 2 ? 1 : 2) : 0;
-        drawSprite(avatarSprite(a.look, a.dir, frame, a.drinking > 0), a.x, a.y);
+        if (a.fx.dance) {
+          // Tanzen: hüpfen, wippen und sich drehen wie die Menge vor der Bühne
+          const ph = t / 260 + hash(a.id.length, a.name.length, 5) * 6;
+          const hop = Math.max(0, Math.sin(ph)) * 0.18;
+          const dirs = [0, 2, 3, 1];
+          drawSprite(avatarSprite(a.look, dirs[Math.floor(t / 900) % 4], Math.floor(ph) % 2 ? 1 : 2, false), a.x + Math.sin(ph * 0.5) * 0.12, a.y - hop);
+        } else {
+          const frame = a.moving ? (Math.floor(a.anim / 140) % 2 ? 1 : 2) : 0;
+          drawSprite(avatarSprite(a.look, a.dir, frame, a.drinking > 0), a.x, a.y);
+        }
         if (a.fx.vape && a.fx.vape > now) drawVapeFog(ctx, sx(a.x), sy(a.y), tile, t, (a.fx.vape - now) / 1000, a.id);
       },
     });
@@ -264,6 +282,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
       tag(job ? `💼 ${b.name}` : b.name, X, Y, b.door ? 'rgba(20,16,10,0.82)' : 'rgba(20,16,10,0.55)', b.door ? '#f6dfa0' : '#ddd');
     }
   else for (const w of map.wc) tag('WC', sx(w.x), sy(w.y) - 0.2 * tile, 'rgba(20,16,10,0.75)', '#9fd3ff');
+  for (const tr of TALK_ROOMS) if (tr.map === me.map) tag(`🎙️ Gesprächsraum: alle hier hören sich`, sx((tr.x0 + tr.x1) / 2), sy(tr.y0) + 0.35 * tile, 'rgba(20,40,60,0.8)', '#bfe4ff');
   for (const j of JOBS) {
     if (j.map !== me.map) continue;
     const w = g.wait(j.id);

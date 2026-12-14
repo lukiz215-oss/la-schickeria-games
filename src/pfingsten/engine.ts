@@ -23,7 +23,12 @@ export const RULES = {
   charlyMs: 180000,
   charlyFactor: 0.4, // Trinkzeit mit Charly
   mettMs: 60000,
-  rundeRadius: 5,
+  rundeRadius: 5, // draußen: so weit reicht eine Runde, drinnen bekommt der ganze Raum
+  rundePerHead: 4, // Runde schmeißen: Taler pro Person (inkl. einem selbst)
+  rundeCooldown: 60000,
+  pegelFrom: 5, // ab so vielen Bieren wird die Steuerung wackelig
+  pegelStep: 0.06, // je weiteres Bier etwas mehr
+  pegelMax: 0.5, // spielbar bleiben
   patrolSpeed: 2.3,
   patrolCount: 2,
   caughtCooldown: 6000,
@@ -57,6 +62,9 @@ export interface Station {
   wait: number;
 }
 /** Mini-Jobs: hier verdient man Taler. Werden auf der Karte und in der Übersicht markiert. */
+/** Tanzfläche vor der Bühne im Festzelt (Kacheln). */
+export const DANCE_FLOOR = { x0: 9, y0: 12.5, x1: 23, y1: 16 };
+
 export const JOBS: { id: string; game: StationGame; name: string; map: MapId; x: number; y: number }[] = [
   { id: 'zapfen', game: 'zapfen', name: 'Job: Bier zapfen', map: 'brasserie', x: 8.5, y: 9.5 },
   { id: 'spuelen', game: 'spuelen', name: 'Job: Gläser spülen', map: 'zelt', x: 10.5, y: 3.5 },
@@ -101,7 +109,7 @@ export interface Actor {
   bladder: number;
   /** Schickeria-Taler */
   taler: number;
-  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose' | 'vape', number>>; // läuft ab um (Zeit)
+  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose' | 'vape' | 'dance', number>>; // läuft ab um (Zeit)
   peeUntil: number;
   caughtUntil: number;
   doorCooldown: number;
@@ -163,7 +171,7 @@ export class Game {
       const s = this.smooth.get(id);
       const x = s && s.m === p.m ? s.x : p.x;
       const y = s && s.m === p.m ? s.y : p.y;
-      out.push({ ...mkActor(id, p.n, p.l, p.m, x, y), dir: p.d, moving: !!p.mv, anim: s?.anim ?? 0, beers: p.b, drinking: p.h ? 1 : 0, fx: p.v ? { vape: p.v } : {}, remote: true });
+      out.push({ ...mkActor(id, p.n, p.l, p.m, x, y), dir: p.d, moving: !!p.mv, anim: s?.anim ?? 0, beers: p.b, drinking: p.h ? 1 : 0, fx: { ...(p.v ? { vape: p.v } : {}), ...(p.dn ? { dance: Number.MAX_SAFE_INTEGER } : {}) }, remote: true });
     }
     return out;
   }
@@ -200,9 +208,13 @@ export class Game {
     const now = this.now();
     this.updateRound(now);
     this.updateCouple();
-    if (Math.hypot(input.x, input.y) > 0.15) this.lastInput = now;
+    if (Math.hypot(input.x, input.y) > 0.15) {
+      this.lastInput = now;
+      // Wer losläuft, hört auf zu tanzen
+      if (this.self.fx.dance) delete this.self.fx.dance;
+    }
     const partner = this.partner();
-    const inp = partner ? this.coupledInput(this.self, partner, input) : input;
+    const inp = partner ? this.coupledInput(this.self, partner, input) : this.pegel(input, now);
     this.step(this.self, inp, dt, now, RULES.speed);
     for (const b of this.bots) {
       const hooked = this.couple.with === b.id;
@@ -222,6 +234,7 @@ export class Game {
     if (c.no && c.noUntil > Date.now()) msg.no = c.no;
     if (c.with) msg.li = this.lastInput;
     if (s.fx.vape && s.fx.vape > now) msg.v = s.fx.vape;
+    if (s.fx.dance) msg.dn = 1;
     this.net.push(msg);
   }
 
@@ -783,25 +796,83 @@ export class Game {
       case 'vape':
         a.fx.vape = now + RULES.vapeMs;
         break;
-      case 'runde': {
-        const near = [this.self, ...this.bots, ...this.remoteActors()].filter((o) => o.id !== a.id && o.map === a.map && Math.hypot(o.x - a.x, o.y - a.y) <= RULES.rundeRadius);
-        if (this.counts()) a.beers += 1 + near.length;
-        for (const o of near) if (!o.remote && this.counts()) o.beers++;
-        if (near.includes(this.self) && !me) this.toast(`${a.name} gibt eine Runde aus!`, '+1 Bier', '🍻');
-        if (me && this.net.online) this.net.sendEvent({ type: 'runde', from: a.id, name: a.name, m: a.map, x: a.x, y: a.y });
-        if (me) this.toast('Spendierrunde!', near.length ? `${near.length} trinken mit, dir zählen ${1 + near.length}` : 'Leider keiner in der Nähe. Dir zählt 1', '🍻');
+      case 'runde':
+        this.giveRound(a, me, false);
         return;
-      }
     }
     if (me) this.toast(info.name, info.text, info.emoji);
+  }
+
+  /** Alle, die eine Runde von a mitbekommen: drinnen der ganze Raum, draußen in der Nähe. */
+  private roundMates(a: Actor) {
+    return [this.self, ...this.bots, ...this.remoteActors()].filter((o) => o.id !== a.id && o.map === a.map && (a.map !== 'stadt' || Math.hypot(o.x - a.x, o.y - a.y) <= RULES.rundeRadius));
+  }
+
+  private giveRound(a: Actor, me: boolean, paid: boolean) {
+    const near = this.roundMates(a);
+    if (this.counts()) a.beers += paid ? 1 : 1 + near.length;
+    for (const o of near) if (!o.remote && this.counts()) o.beers++;
+    if (near.includes(this.self) && !me) this.toast(`${a.name} schmeißt eine Runde!`, '+1 Bier', '🍻');
+    if (me && this.net.online) this.net.sendEvent({ type: 'runde', from: a.id, name: a.name, m: a.map, x: a.x, y: a.y });
+    if (me && paid) this.toast('Runde geschmissen!', `${near.length} trinken mit, dir zählt 1`, '🍻');
+    else if (me) this.toast('Spendierrunde!', near.length ? `${near.length} trinken mit, dir zählen ${1 + near.length}` : 'Leider keiner in der Nähe. Dir zählt 1', '🍻');
+  }
+
+  private rundeUntil = 0;
+  /** Für den 🍻-Knopf: wie viele trinken mit, was kostet es, geht es gerade? */
+  roundInfo() {
+    const a = this.self;
+    const mates = this.roundMates(a).length;
+    const cost = (mates + 1) * RULES.rundePerHead;
+    const wait = Math.max(0, Math.ceil((this.rundeUntil - Date.now()) / 1000));
+    const why = !mates ? 'Keiner da' : wait ? `wieder in ${wait} s` : a.taler < cost ? 'Zu wenig Taler' : a.drinking > 0 ? 'Erst austrinken' : '';
+    return { mates, cost, why };
+  }
+  throwRound() {
+    const r = this.roundInfo();
+    if (r.why) {
+      this.toast('Runde schmeißen', r.why, '🍻');
+      return;
+    }
+    this.self.taler -= r.cost;
+    this.rundeUntil = Date.now() + RULES.rundeCooldown;
+    this.giveRound(this.self, true, true);
+  }
+
+  /** Tanzfläche vor der Bühne im Festzelt */
+  onDanceFloor(a: Actor = this.self) {
+    return a.map === 'zelt' && a.x >= DANCE_FLOOR.x0 && a.x < DANCE_FLOOR.x1 && a.y >= DANCE_FLOOR.y0 && a.y < DANCE_FLOOR.y1;
+  }
+  setDancing(on: boolean) {
+    if (on && this.onDanceFloor() && this.self.drinking === 0) {
+      this.self.fx.dance = 1;
+      this.self.moving = false;
+    } else delete this.self.fx.dance;
+  }
+
+  /** Pegel: ab ein paar Bieren schwankt die Steuerung, mit jedem Bier etwas mehr. */
+  pegelLevel() {
+    return Math.min(RULES.pegelMax, Math.max(0, this.self.beers - RULES.pegelFrom + 1) * RULES.pegelStep);
+  }
+  private pegel(input: { x: number; y: number }, now: number) {
+    const p = this.pegelLevel();
+    const len = Math.hypot(input.x, input.y);
+    if (!p || len < 0.15) return input;
+    const t = now / 1000;
+    // Richtung schwankt langsam hin und her, dazu ein leichter Drift zur Seite
+    const ang = p * (Math.sin(t * 1.7) * 0.9 + Math.sin(t * 4.3) * 0.35);
+    const c = Math.cos(ang);
+    const s = Math.sin(ang);
+    const f = 1 - p * 0.25 * (0.5 + 0.5 * Math.sin(t * 2.9));
+    return { x: (input.x * c - input.y * s) * f, y: (input.x * s + input.y * c) * f };
   }
 
   private onEvent(ev: GameEvent) {
     if (ev.type !== 'runde') return;
     const s = this.self;
-    if (s.map === ev.m && Math.hypot(s.x - ev.x, s.y - ev.y) <= RULES.rundeRadius + 1) {
+    if (s.map === ev.m && (ev.m !== 'stadt' || Math.hypot(s.x - ev.x, s.y - ev.y) <= RULES.rundeRadius + 1)) {
       if (this.counts()) s.beers++;
-      this.toast(`${ev.name} gibt eine Runde aus!`, '+1 Bier', '🍻');
+      this.toast(`${ev.name} schmeißt eine Runde!`, '+1 Bier', '🍻');
     }
   }
 
