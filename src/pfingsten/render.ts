@@ -371,8 +371,8 @@ function brasserieDeko(ctx: CanvasRenderingContext2D, sx: (x: number) => number,
     logoImg.src = `${import.meta.env.BASE_URL}brasserie-logo.png`;
   }
   const u = tile / 32;
-  // Logo im goldenen Rahmen über dem linken Podest
-  const lx = sx(1.9), ly = sy(6) + 3 * u, lw = 2 * tile, lh = lw * 0.7;
+  // Logo im goldenen Rahmen an der Wand im Nebenraum unten (Lukas' Wunsch)
+  const lw = 2 * tile, lh = lw * 0.7, lx = sx(13.1) - lw / 2, ly = sy(26) - lh + 4 * u;
   ctx.fillStyle = '#c9a23a';
   ctx.fillRect(lx - 3 * u, ly - 3 * u, lw + 6 * u, lh + 6 * u);
   ctx.fillStyle = '#111';

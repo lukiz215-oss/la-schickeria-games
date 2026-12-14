@@ -106,7 +106,7 @@ export interface GameMap {
 /* ------------------------------------------------------------------ */
 
 /** Begehbare Kacheln (Stadt + Innen). Alles andere blockiert. */
-const WALK = new Set([',', '#', 'm', 'a', 'g', 'D', '.', 'b', 'c', 'E', 'p', 'L']);
+const WALK = new Set([',', '#', 'm', 'a', 'g', 'D', '.', 'b', 'c', 'E', 'p', 'L', 'u']);
 export const walkableChar = (c: string | undefined) => !!c && WALK.has(c);
 
 /* ------------------------------------------------------------------ */
@@ -406,8 +406,8 @@ const BRASSERIE = [
   '#cTcp............j.#',
   '#cTcp..#wwwwwww....#',
   '#pppp..#.TTTT......#',
-  '#pppp..#.cc....cc..#',
-  '#pppp..#.TT....TT..#',
+  '#pppu..#.cc....cc..#',
+  '#pppu..#.TT....TT..#',
   '#####EE#############',
 ];
 
