@@ -13,7 +13,7 @@ export type MapId = string;
 export type BaseInterior = 'brasserie' | 'zorbas' | 'ratskeller' | 'saal' | 'zelt';
 export const BASE_INTERIORS: BaseInterior[] = ['brasserie', 'zorbas', 'ratskeller', 'saal', 'zelt'];
 
-export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'pommes' | 'runde' | 'wasser' | 'cola' | 'fanta';
+export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'pommes' | 'runde' | 'wasser' | 'cola' | 'fanta' | 'vape';
 
 /** Nieten sehen aus wie ein Getränk, kosten Zeit und zählen nicht. */
 export const NIETEN: ItemKind[] = ['wasser', 'cola', 'fanta'];
@@ -216,6 +216,7 @@ export const ITEM_RESPAWN: Record<ItemKind, number> = {
   mett: 60000,
   pommes: 25000,
   runde: 90000,
+  vape: 40000,
 };
 
 function stampStadt(d: StadtData): string[][] {
@@ -381,23 +382,33 @@ export function setStadt(d: StadtData) {
 */
 
 const BRASSERIE = [
-  '########################',
-  '#wKKwwwwwwwwwwwwwwwwwww#',
-  '#......................#',
-  '#wwwwwwwwwwwwwwwwwww..w#',
-  '#pcTcpcTcpcTcpcTcpp...p#',
-  '#pp..................pp#',
-  '#pc.......BBBB.......cp#',
-  '#pT......B____B......Tp#',
-  '#pc......B_VV_B......cp#',
-  '#pT......B____B......Tp#',
-  '#pc.......BBBB..wwwwwww#',
-  '#pp.............wcTcTc.#',
-  '#pP..............cTcTc.#',
-  '#pp.............w.....P#',
-  '#pp.............wcTcTc.#',
-  '#P.......EE.....w......#',
-  '########################',
+  '         wwwww      ',
+  '         #...K      ',
+  '         #...#      ',
+  '         #...#      ',
+  '         #...K      ',
+  '         #...#      ',
+  '#wwwwwwwww...wwwwww#',
+  '#pppp##.......ppTTp#',
+  '#pcpp#.........pppp#',
+  '#cTcp...._BBBBB..pT#',
+  '#pcpp...B______B..T#',
+  '#pppp...B______B...#',
+  '#pppp...B______B.o.#',
+  '#cTcp...B__VV__B...#',
+  '#cTcp...B______B...#',
+  '#pppp...B______B.o.#',
+  '#pppp...B__VV__B...#',
+  '#cTcp...B______B...#',
+  '#cTcp...B______B.o.#',
+  '#pppp....BBBBBB....#',
+  '#pppp..............#',
+  '#cTcp............j.#',
+  '#cTcp..#wwwwwww....#',
+  '#pppp..#.TTTT......#',
+  '#pppp..#.cc....cc..#',
+  '#pppp..#.TT....TT..#',
+  '#####EE#############',
 ];
 
 const ZORBAS = [
@@ -532,11 +543,14 @@ function buildSlots(d: StadtData): Slot[] {
   d.items.forEach((it, i) => s.push(slot('stadt', i, it.x, it.y, it.kind, ITEM_RESPAWN[it.kind])));
   // Brasserie: Bier am Tresen, Kurze, und selten der Charly
   // ovale Theke: rundherum begehbar
-  [[10, 6], [12, 6], [9, 8], [14, 9], [11, 10], [13, 10]].forEach(([x, y], i) => s.push(slot('brasserie', i, x, y, 'bier', 15000)));
-  s.push(slot('brasserie', 0, 14, 7, 'kurzer', 45000));
-  s.push(slot('brasserie', 0, 9, 7, 'charly', 150000));
-  s.push(slot('brasserie', 0, 13, 6, 'wasser', 20000));
-  s.push(slot('brasserie', 0, 10, 10, 'cola', 20000));
+  [[8, 11], [8, 15], [15, 12], [15, 17], [11, 9], [12, 19]].forEach(([x, y], i) => s.push(slot('brasserie', i, x, y, 'bier', 15000)));
+  s.push(slot('brasserie', 0, 13, 9, 'kurzer', 45000));
+  s.push(slot('brasserie', 0, 8, 18, 'charly', 150000));
+  s.push(slot('brasserie', 0, 15, 14, 'wasser', 20000));
+  s.push(slot('brasserie', 0, 10, 19, 'cola', 20000));
+  // Vape-Automaten (Brasserie, Festzelt; der auf dem Markt steht in stadt.json)
+  s.push(slot('brasserie', 0, 18, 20, 'vape', ITEM_RESPAWN.vape));
+  s.push(slot('zelt', 0, 30, 15, 'vape', ITEM_RESPAWN.vape));
 
   // Zorbas: Penne-Gyros am Tresen, dazu ein Bier
   s.push(slot('zorbas', 0, 2, 3, 'gyros', 15000));

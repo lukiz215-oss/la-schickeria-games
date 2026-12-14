@@ -171,3 +171,82 @@ export class March {
     o.stop(t + 0.27);
   }
 }
+
+/** Lieder, die in den Lokalen laufen (Dateien in public/musik/). */
+export const ROOM_SONGS: Partial<Record<string, string[]>> = {
+  brasserie: ['la-schickeria-ist-schoen.mp3', 'thunsi.mp3', 'zapfhahntherapie.mp3'],
+  zelt: ['wildeshausen-unsere-heimat.mp3'],
+  /** läuft, solange man vapt und kein Lokal eigene Musik hat */
+  vape: ['vapinator.mp3'],
+};
+
+/** Spielt die Lieder des Raums, in dem man gerade ist, nacheinander in Schleife. */
+export class RoomMusic {
+  private audio: HTMLAudioElement | null = null;
+  private primed = false;
+  private room = '';
+  private idx: Record<string, number> = {};
+  muted = false;
+
+  private el() {
+    if (!this.audio) {
+      const a = new Audio();
+      a.preload = 'auto';
+      a.addEventListener('ended', () => {
+        const list = ROOM_SONGS[this.room];
+        if (!list) return;
+        this.idx[this.room] = ((this.idx[this.room] ?? 0) + 1) % list.length;
+        this.load(a);
+        a.play().catch(() => undefined);
+      });
+      this.audio = a;
+    }
+    return this.audio;
+  }
+
+  private load(a: HTMLAudioElement) {
+    const list = ROOM_SONGS[this.room];
+    if (!list) return;
+    a.src = `${import.meta.env.BASE_URL}musik/${list[(this.idx[this.room] ?? 0) % list.length]}`;
+  }
+
+  /** Nach einer Berührung aufrufen: Handys geben Ton erst dann frei. */
+  unlock() {
+    if (this.primed) return;
+    this.primed = true;
+    const a = this.el();
+    if (ROOM_SONGS[this.room] && !this.muted) return void a.play().catch(() => undefined);
+    // leeres Abspielen, damit spätere play()-Aufrufe ohne Berührung erlaubt sind
+    a.src = `${import.meta.env.BASE_URL}musik/${ROOM_SONGS.brasserie![0]}`;
+    a.muted = true;
+    a.play()
+      .then(() => {
+        if (!ROOM_SONGS[this.room] || this.muted) a.pause();
+        a.muted = false;
+      })
+      .catch(() => {
+        this.primed = false;
+        a.muted = false;
+      });
+  }
+
+  /** Raum, in dem der Spieler gerade ist; vapt er, läuft außerhalb der Lokale mit Musik der Vapinator. */
+  set(map: string, muted: boolean, vaping = false) {
+    const room = map !== 'vape' && ROOM_SONGS[map] ? map : vaping ? 'vape' : map;
+    if (room === this.room && muted === this.muted) return;
+    const changed = room !== this.room;
+    this.room = room;
+    this.muted = muted;
+    const a = this.el();
+    if (ROOM_SONGS[room] && !muted) {
+      if (changed || !a.src.includes('/musik/')) this.load(a);
+      a.volume = 0.7;
+      a.play().catch(() => undefined);
+    } else a.pause();
+  }
+
+  stop() {
+    this.audio?.pause();
+    this.audio = null;
+  }
+}

@@ -32,6 +32,7 @@ export const RULES = {
   coupleMax: 3, // weiter auseinander geht es nicht
   roundMs: 5 * 60 * 1000,
   boothCooldown: 45000, // so lange bis man an derselben Bude wieder spielen darf
+  vapeMs: 45000, // so lange steht man nach einer Vape im Nebel
   roseMs: 30000, // Rose aus der Schießbude: so lange lässt einen das Ordnungsamt in Ruhe
 };
 
@@ -47,6 +48,7 @@ export const ITEM_INFO: Record<ItemKind, { name: string; text: string; emoji: st
   cola: { name: 'Niete: Cola', text: 'Zählt nicht, muss aber raus', emoji: '🥤' },
   fanta: { name: 'Niete: Fanta', text: 'Zählt nicht, muss aber raus', emoji: '🍊' },
   runde: { name: 'Spendierrunde', text: 'Alle in deiner Nähe trinken auf deine Rechnung', emoji: '🍻' },
+  vape: { name: 'Vape', text: '45 Sekunden im Nebel, dazu läuft der Vapinator', emoji: '💨' },
 };
 
 export interface Actor {
@@ -66,7 +68,7 @@ export interface Actor {
   /** trinkt gerade eine Niete */
   niete: boolean;
   bladder: number;
-  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose', number>>; // läuft ab um (Zeit)
+  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose' | 'vape', number>>; // läuft ab um (Zeit)
   peeUntil: number;
   caughtUntil: number;
   doorCooldown: number;
@@ -128,7 +130,7 @@ export class Game {
       const s = this.smooth.get(id);
       const x = s && s.m === p.m ? s.x : p.x;
       const y = s && s.m === p.m ? s.y : p.y;
-      out.push({ ...mkActor(id, p.n, p.l, p.m, x, y), dir: p.d, moving: !!p.mv, anim: s?.anim ?? 0, beers: p.b, drinking: p.h ? 1 : 0, remote: true });
+      out.push({ ...mkActor(id, p.n, p.l, p.m, x, y), dir: p.d, moving: !!p.mv, anim: s?.anim ?? 0, beers: p.b, drinking: p.h ? 1 : 0, fx: p.v ? { vape: p.v } : {}, remote: true });
     }
     return out;
   }
@@ -185,6 +187,7 @@ export class Game {
     if (c.with && !this.isBot(c.with)) msg.c = c.with;
     if (c.no && c.noUntil > Date.now()) msg.no = c.no;
     if (c.with) msg.li = this.lastInput;
+    if (s.fx.vape && s.fx.vape > now) msg.v = s.fx.vape;
     this.net.push(msg);
   }
 
@@ -563,6 +566,8 @@ export class Game {
         return !(a.fx.charly && a.fx.charly > now + 60000);
       case 'pommes':
         return a.bladder >= 3;
+      case 'vape':
+        return !(a.fx.vape && a.fx.vape > now);
       default:
         return true;
     }
@@ -615,6 +620,9 @@ export class Game {
         break;
       case 'pommes':
         a.bladder = Math.max(0, a.bladder - 3);
+        break;
+      case 'vape':
+        a.fx.vape = now + RULES.vapeMs;
         break;
       case 'runde': {
         const near = [this.self, ...this.bots, ...this.remoteActors()].filter((o) => o.id !== a.id && o.map === a.map && Math.hypot(o.x - a.x, o.y - a.y) <= RULES.rundeRadius);

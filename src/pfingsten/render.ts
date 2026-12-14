@@ -24,8 +24,8 @@ function insideNpcs(map: MapId, t: number): { kind: NpcKind; x: number; y: numbe
   const fr = Math.floor(t / 180) % 2 ? 1 : 2;
   switch (map) {
     case 'brasserie': {
-      const p = pace(10.5, 13.5, 0.6);
-      return [{ kind: 'wirt', x: p.v, y: 7.9, dir: p.d, frame: fr }];
+      const p = pace(9.5, 14.5, 0.6);
+      return [{ kind: 'wirt', x: p.v, y: 14.9, dir: p.d, frame: fr }];
     }
     case 'zorbas':
       return [{ kind: 'koch', x: 3.5, y: 2.75, dir: 0, frame: 0 }];
@@ -115,8 +115,13 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   const srcH = Math.min(st.height - srcY, v.H / k);
   if (srcW > 0 && srcH > 0) ctx.drawImage(st, srcX, srcY, srcW, srcH, Math.round(srcX * k - camX), Math.round(srcY * k - camY), srcW * k, srcH * k);
 
+  if (me.map === 'brasserie') brasserieDeko(ctx, sx, sy, tile);
+
   const now = g.now();
   const t = Date.now();
+
+  // Vape-Automaten stehen immer da, auch wenn gerade leer
+  for (const s of SLOTS) if (s.kind === 'vape' && s.map === me.map) drawVapeMachine(ctx, sx(s.x), sy(s.y), tile, g.isAvailable(s));
 
   // Gegenstände
   for (const s of SLOTS) {
@@ -157,6 +162,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
       draw: () => {
         const frame = a.moving ? (Math.floor(a.anim / 140) % 2 ? 1 : 2) : 0;
         drawSprite(avatarSprite(a.look, a.dir, frame, a.drinking > 0), a.x, a.y);
+        if (a.fx.vape && a.fx.vape > now) drawVapeFog(ctx, sx(a.x), sy(a.y), tile, t, (a.fx.vape - now) / 1000, a.id);
       },
     });
   }
@@ -354,5 +360,102 @@ function drawInstrument(ctx: CanvasRenderingContext2D, instr: Instrument, x: num
       r(3, -28 + up, 3, 3, '#d4a73a');
       break;
     }
+  }
+}
+
+/** Wandschmuck in der Brasserie: La-Schickeria-Logo und das rosa Trikot Nr. 15. */
+let logoImg: HTMLImageElement | null = null;
+function brasserieDeko(ctx: CanvasRenderingContext2D, sx: (x: number) => number, sy: (y: number) => number, tile: number) {
+  if (!logoImg) {
+    logoImg = new Image();
+    logoImg.src = `${import.meta.env.BASE_URL}brasserie-logo.png`;
+  }
+  const u = tile / 32;
+  // Logo im goldenen Rahmen über dem linken Podest
+  const lx = sx(1.9), ly = sy(6) + 3 * u, lw = 2 * tile, lh = lw * 0.7;
+  ctx.fillStyle = '#c9a23a';
+  ctx.fillRect(lx - 3 * u, ly - 3 * u, lw + 6 * u, lh + 6 * u);
+  ctx.fillStyle = '#111';
+  ctx.fillRect(lx, ly, lw, lh);
+  if (logoImg.complete && logoImg.naturalWidth) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(logoImg, lx, ly, lw, lh);
+    ctx.imageSmoothingEnabled = false;
+  }
+  // Rosa Trikot im Rahmen (Rückseite mit der 15), links vom Klo-Flur
+  const jx = sx(6.1), jy = sy(6) + 2 * u, jw = 2.6 * tile, jh = 1.7 * tile;
+  ctx.fillStyle = '#3a2416';
+  ctx.fillRect(jx - 3 * u, jy - 3 * u, jw + 6 * u, jh + 6 * u);
+  ctx.fillStyle = '#f4efe6';
+  ctx.fillRect(jx, jy, jw, jh);
+  const cx = jx + jw / 2, top = jy + 6 * u, bw = jw * 0.42;
+  ctx.fillStyle = '#f4b6bb';
+  ctx.beginPath();
+  ctx.moveTo(cx - bw / 2, top);
+  ctx.lineTo(cx - bw / 2 - 16 * u, top + 6 * u);
+  ctx.lineTo(cx - bw / 2 - 12 * u, top + 18 * u);
+  ctx.lineTo(cx - bw / 2, top + 14 * u);
+  ctx.lineTo(cx - bw / 2, jy + jh - 4 * u);
+  ctx.lineTo(cx + bw / 2, jy + jh - 4 * u);
+  ctx.lineTo(cx + bw / 2, top + 14 * u);
+  ctx.lineTo(cx + bw / 2 + 12 * u, top + 18 * u);
+  ctx.lineTo(cx + bw / 2 + 16 * u, top + 6 * u);
+  ctx.lineTo(cx + bw / 2, top);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#e99aa1';
+  for (let k = 1; k < 5; k++) ctx.fillRect(cx - bw / 2, top + k * 8 * u, bw, 1.5 * u);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `800 ${Math.round(5 * u)}px -apple-system, system-ui, sans-serif`;
+  ctx.fillText('LA SCHICKERIA', cx, top + 9 * u);
+  ctx.font = `900 ${Math.round(20 * u)}px -apple-system, system-ui, sans-serif`;
+  ctx.fillText('15', cx, top + 30 * u);
+}
+
+/** Vape-Automat: schmaler Kasten mit Leuchtfront. */
+function drawVapeMachine(ctx: CanvasRenderingContext2D, X: number, Y: number, tile: number, full: boolean) {
+  const u = tile / 32;
+  const w = 22 * u, h = 34 * u, x = X - w / 2, y = Y - h + 6 * u;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(x + 2 * u, Y + 4 * u, w, 4 * u);
+  ctx.fillStyle = '#1c1c24';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = full ? '#7048e8' : '#3b3355';
+  ctx.fillRect(x + 2 * u, y + 2 * u, w - 4 * u, 5 * u);
+  ctx.fillStyle = full ? '#2a2342' : '#1f1b2c';
+  ctx.fillRect(x + 2 * u, y + 9 * u, w - 4 * u, 16 * u);
+  const cols = ['#e64980', '#4dabf7', '#fab005', '#69db7c'];
+  for (let r = 0; r < 2; r++)
+    for (let c = 0; c < 3; c++) {
+      ctx.fillStyle = full ? cols[(r + c) % 4] : '#444';
+      ctx.fillRect(x + (4 + c * 5.5) * u, y + (11 + r * 7) * u, 3 * u, 5 * u);
+    }
+  ctx.fillStyle = '#0d0d10';
+  ctx.fillRect(x + 4 * u, y + 27 * u, w - 8 * u, 4 * u);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 ${Math.round(4 * u)}px -apple-system, system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('VAPE', X, y + 4.7 * u);
+}
+
+/** Nebelwolke um einen Spieler, der gerade vapt; wird gegen Ende dünner. */
+function drawVapeFog(ctx: CanvasRenderingContext2D, X: number, Y: number, tile: number, t: number, left: number, id: string) {
+  const u = tile / 32;
+  const fade = Math.min(1, left / 8);
+  let seed = 0;
+  for (let i = 0; i < id.length; i++) seed = (seed * 31 + id.charCodeAt(i)) % 997;
+  for (let i = 0; i < 9; i++) {
+    const a = t / (1400 + i * 90) + i * 0.7 + seed;
+    const r = (14 + (i % 3) * 7) * u;
+    const px = X + Math.cos(a) * r;
+    const py = Y - 22 * u + Math.sin(a * 1.3) * r * 0.7 - (i % 4) * 4 * u;
+    const size = (13 + (i % 4) * 4 + Math.sin(t / 500 + i) * 2) * u;
+    ctx.fillStyle = `rgba(235, 238, 245, ${(0.28 + (i % 3) * 0.06) * fade})`;
+    ctx.beginPath();
+    ctx.arc(px, py, size, 0, Math.PI * 2);
+    ctx.fill();
   }
 }

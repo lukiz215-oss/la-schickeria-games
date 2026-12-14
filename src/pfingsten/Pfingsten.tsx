@@ -7,7 +7,7 @@ import { FireNet, LocalNet, type Net } from './net';
 import { render, renderOverview, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from './render';
 import { type Bubble, Voice } from './voice';
 import { MiniGame } from './MiniGames';
-import { March } from './music';
+import { March, RoomMusic } from './music';
 import { PARADE_RULES, paradeDistance } from './parade';
 import './pfingsten.css';
 
@@ -230,6 +230,7 @@ const where: Record<keyof typeof ITEM_INFO, string> = {
   wasser: 'Steht zwischen den Bieren.',
   cola: 'Steht zwischen den Bieren.',
   fanta: 'Steht zwischen den Bieren.',
+  vape: 'Am Automaten in der Brasserie, auf dem Markt und im Festzelt.',
 };
 
 function Swatches({ label, colors, value, onPick }: { label: string; colors: string[]; value: number; onPick: (i: number) => void }) {
@@ -290,6 +291,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
     setPlayingState(b);
   };
   const marchRef = useRef<March>(new March());
+  const songRef = useRef<RoomMusic>(new RoomMusic());
   const [muted, setMuted] = useState(marchRef.current.muted);
   const setZoom = (z: number) => {
     const v = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(z * 100) / 100));
@@ -339,6 +341,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
     const down = (e: PointerEvent) => {
       // Mobilgeräte geben Ton erst nach einer Berührung frei
       marchRef.current.unlock();
+      songRef.current.unlock();
       const room = voiceRef.current?.room;
       if (room && !room.canPlaybackAudio) room.startAudio().catch(() => undefined);
       if (overviewRef.current) {
@@ -408,6 +411,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
         const pd = paradeDistance(game.now(), game.self.x, game.self.y);
         const near = Math.max(0, 1 - pd / PARADE_RULES.hearRadius);
         marchRef.current.setVolume(game.self.map === 'stadt' ? near * near : 0);
+        songRef.current.set(game.self.map, marchRef.current.muted, (game.self.fx.vape ?? 0) > game.now());
         // Video-Chat: Abstände zu den anderen im selben Raum
         const v = voiceRef.current;
         if (v?.room) {
@@ -436,6 +440,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
       lock?.release();
       voiceRef.current?.stop();
       marchRef.current.stop();
+      songRef.current.stop();
     };
   }, []);
 
@@ -528,6 +533,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
             <button
               onClick={() => {
                 marchRef.current.unlock();
+                songRef.current.unlock();
                 marchRef.current.setMuted(!muted);
                 setMuted(!muted);
               }}
@@ -547,6 +553,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
                 <button
                   onClick={() => {
                     marchRef.current.unlock();
+                    songRef.current.unlock();
                     setPlaying(hud.booth!.b);
                   }}
                 >
@@ -688,7 +695,7 @@ function makeHud(g: Game): Hud {
   }
   if (g.phase === 'ended') clock = 'Runde vorbei';
   const fx: Hud['fx'] = [];
-  const emo = { fisch: '🐟', gyros: '🍝', charly: '✨', mett: '🥖', rose: '🌹' } as const;
+  const emo = { fisch: '🐟', gyros: '🍝', charly: '✨', mett: '🥖', rose: '🌹', vape: '💨' } as const;
   for (const k of Object.keys(emo) as (keyof typeof emo)[]) {
     const until = g.self.fx[k];
     if (until && until > now) fx.push({ emoji: emo[k], left: Math.ceil((until - now) / 1000) });

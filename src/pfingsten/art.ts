@@ -901,6 +901,29 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
     }
   };
   switch (ch) {
+    case ' ':
+      // außerhalb des Gebäudes
+      R(ctx, X, Y, 32, 32, '#0d0a08');
+      return;
+    case 'j': {
+      // DJ-Pult, schräg gestellt, mit zwei Plattentellern
+      floor();
+      ctx.save();
+      ctx.translate(X + 16, Y + 16);
+      ctx.rotate(-Math.PI / 4);
+      R(ctx, -14, -11, 28, 22, '#1b1b1f');
+      R(ctx, -14, -11, 28, 3, '#3a3a42');
+      for (const dx of [-7, 7]) {
+        ctx.fillStyle = '#0a0a0a';
+        ctx.beginPath();
+        ctx.arc(dx, 1, 6, 0, Math.PI * 2);
+        ctx.fill();
+        R(ctx, dx - 1, 0, 2, 2, '#e64980');
+      }
+      R(ctx, -2, -6, 4, 12, '#4dabf7');
+      ctx.restore();
+      break;
+    }
     case '#': {
       if (map.style === 'brasserie' && y === 0) stainedGlass(ctx, X, Y, x);
       else if (map.style === 'zelt') {
@@ -1114,6 +1137,24 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
           R(ctx, X + 22, Y + 8, 6, 6, '#e63946');
           R(ctx, X + 24, Y + 6, 3, 3, '#ffd23f');
           R(ctx, X + 23, Y + 13, 4, 2, '#2f7a34');
+        }
+        break;
+      }
+      const tN = (dx: number, dy: number) => map.tiles[y + dy]?.[x + dx] === 'T';
+      if (map.style === 'brasserie' && (tN(0, -1) || tN(0, 1) || tN(-1, 0) || tN(1, 0))) {
+        // eckiger Holztisch (aus mehreren Feldern)
+        floor();
+        const up = map.tiles[y - 1]?.[x] === 'T', dn = map.tiles[y + 1]?.[x] === 'T';
+        const lf = map.tiles[y][x - 1] === 'T', rt = map.tiles[y][x + 1] === 'T';
+        const x0 = lf ? 0 : 4, x1 = rt ? 32 : 28, y0 = up ? 0 : 4, y1 = dn ? 32 : 28;
+        R(ctx, X + x0 + 2, Y + y0 + 3, x1 - x0, y1 - y0, 'rgba(0,0,0,0.25)');
+        R(ctx, X + x0, Y + y0, x1 - x0, y1 - y0, '#3a2010');
+        const i0 = lf ? 0 : 2, i1 = rt ? 0 : 2, j0 = up ? 0 : 2, j1 = dn ? 0 : 2;
+        R(ctx, X + x0 + i0, Y + y0 + j0, x1 - x0 - i0 - i1, y1 - y0 - j0 - j1, '#a0683a');
+        R(ctx, X + x0 + i0, Y + y0 + j0, x1 - x0 - i0 - i1, 1, '#c08850');
+        if (hash(x, y, 71) > 0.45) {
+          R(ctx, X + 12, Y + 10, 7, 10, '#f2c14e');
+          R(ctx, X + 12, Y + 9, 7, 3, '#fffaf0');
         }
         break;
       }
@@ -1871,6 +1912,16 @@ function drawItem(kind: ItemKind): HTMLCanvasElement {
       P(5, 8, 6, 1, '#ffffff');
       for (const [x, h] of [[4, 5], [6, 6], [8, 5], [10, 6]]) P(x, 7 - h + 2, 2, h, '#ffd76a');
       P(7, 3, 3, 2, '#ffffff');
+      break;
+    case 'vape':
+      // Einweg-Vape mit Dampfwölkchen
+      P(6, 5, 4, 10, '#7048e8');
+      P(6, 5, 4, 2, '#e64980');
+      P(7, 3, 2, 2, '#2a2a2a');
+      P(7, 9, 2, 1, '#a5d8ff');
+      P(3, 0, 3, 2, '#e9ecef');
+      P(9, 0, 3, 2, '#e9ecef');
+      P(5, 1, 5, 2, '#f8f9fa');
       break;
     case 'runde':
       P(1, 11, 14, 3, '#c0c0c0');
