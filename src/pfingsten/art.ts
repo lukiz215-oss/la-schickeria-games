@@ -1289,13 +1289,22 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
       }
       break;
     }
+    case 'u': {
+      // Aufgang zur Erhöhung: drei Stufen, nach rechts hin tiefer
+      for (let k = 0; k < 3; k++) {
+        R(ctx, X + k * 11, Y, 11, 32, shade(s.floor, -0.12 + k * 0.06));
+        R(ctx, X + k * 11 + 9, Y, 2, 32, '#3a2010');
+      }
+      R(ctx, X, Y, 2, 32, '#d4a73a');
+      break;
+    }
     case 'p': {
       // Podest: etwas erhöht, dunkleres Holz mit Stufenkante
       R(ctx, X, Y, 32, 32, shade(s.floor, -0.12));
       for (let k = 0; k < 4; k++) R(ctx, X, Y + k * 8 + 7, 32, 1, shade(s.floor2, -0.15));
       const lo = (dx: number, dy: number) => {
         const c = map.tiles[y + dy]?.[x + dx];
-        return c !== undefined && c !== 'p' && c !== '#' && c !== 'w' && c !== 'c' && c !== 'T' && c !== 'P';
+        return c !== undefined && c !== 'p' && c !== 'u' && c !== '#' && c !== 'w' && c !== 'c' && c !== 'T' && c !== 'P';
       };
       if (lo(0, 1)) R(ctx, X, Y + 27, 32, 5, '#3a2010');
       if (lo(1, 0)) R(ctx, X + 27, Y, 5, 32, '#3a2010');
