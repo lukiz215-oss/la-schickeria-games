@@ -116,6 +116,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   if (srcW > 0 && srcH > 0) ctx.drawImage(st, srcX, srcY, srcW, srcH, Math.round(srcX * k - camX), Math.round(srcY * k - camY), srcW * k, srcH * k);
 
   if (me.map === 'brasserie') brasserieDeko(ctx, sx, sy, tile);
+  if (me.map === 'kino') kinoLeinwand(ctx, sx, sy, tile, Date.now());
 
   const now = g.now();
   const t = Date.now();
@@ -458,4 +459,22 @@ function drawVapeFog(ctx: CanvasRenderingContext2D, X: number, Y: number, tile: 
     ctx.arc(px, py, size, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+/** Flimmernde Leinwand im Kino. */
+function kinoLeinwand(ctx: CanvasRenderingContext2D, sx: (x: number) => number, sy: (y: number) => number, tile: number, t: number) {
+  const u = tile / 32;
+  const x0 = sx(1), y0 = sy(1) + 4 * u, w = 14 * tile, h = 22 * u;
+  const g = ctx.createLinearGradient(x0, 0, x0 + w, 0);
+  const p = (t / 4000) % 1;
+  g.addColorStop(0, 'rgba(120,170,255,0.25)');
+  g.addColorStop(p, 'rgba(255,240,200,0.55)');
+  g.addColorStop(1, 'rgba(255,120,160,0.25)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x0, y0, w, h);
+  ctx.fillStyle = '#1a1208';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `800 ${Math.round(12 * u)}px -apple-system, system-ui, sans-serif`;
+  ctx.fillText('LILI-KINO', x0 + w / 2, y0 + h / 2);
 }

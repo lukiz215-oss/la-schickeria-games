@@ -10,8 +10,8 @@ import defaultStadt from './stadt.json';
 /** 'stadt', ein fester Innenraum oder die ID eines eigenen Innenraums aus der Kartendatei */
 export type MapId = string;
 /** Fest eingebaute Innenräume; eigene Innenräume nutzen einen davon als Grafikstil */
-export type BaseInterior = 'brasserie' | 'zorbas' | 'ratskeller' | 'saal' | 'zelt';
-export const BASE_INTERIORS: BaseInterior[] = ['brasserie', 'zorbas', 'ratskeller', 'saal', 'zelt'];
+export type BaseInterior = 'brasserie' | 'zorbas' | 'ratskeller' | 'saal' | 'zelt' | 'kino';
+export const BASE_INTERIORS: BaseInterior[] = ['brasserie', 'zorbas', 'ratskeller', 'saal', 'zelt', 'kino'];
 
 export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'pommes' | 'runde' | 'wasser' | 'cola' | 'fanta' | 'vape';
 
@@ -190,6 +190,7 @@ const BASE_INTERIOR_LIST: { id: BaseInterior; name: string }[] = [
   { id: 'zorbas', name: 'Zorbas' },
   { id: 'ratskeller', name: 'Ratskeller' },
   { id: 'zelt', name: 'Festzelt' },
+  { id: 'kino', name: 'Kino' },
 ];
 let customIds: string[] = [];
 
@@ -456,6 +457,23 @@ const SAAL = [
   '######################',
 ];
 
+const KINO = [
+  '################',
+  '#ZZZZZZZZZZZZZZ#',
+  '#..............#',
+  '#..............#',
+  '#.cccccccccccc.#',
+  '#..............#',
+  '#.cccccccccccc.#',
+  '#..............#',
+  '#.cccccccccccc.#',
+  '#..............#',
+  '#.cccccccccccc.#',
+  '#..............#',
+  '#BBB.........PP#',
+  '######EEEE######',
+];
+
 const ZELT = [
   '################################',
   '#wEEEwwwwwwwwwwwwwwwwwwwwwwEEEw#',
@@ -499,6 +517,7 @@ export const MAPS: Record<MapId, GameMap> = {
   ratskeller: mk('ratskeller', 'Ratskeller', RATSKELLER),
   saal: mk('saal', 'Rathaussaal', SAAL),
   zelt: mk('zelt', 'Festzelt', ZELT),
+  kino: mk('kino', 'Lili-Kino', KINO),
 };
 
 function mk(id: MapId, name: string, rows: string[], style: BaseInterior = id as BaseInterior): GameMap {
@@ -551,6 +570,10 @@ function buildSlots(d: StadtData): Slot[] {
   // Vape-Automaten (Brasserie, Festzelt; der auf dem Markt steht in stadt.json)
   s.push(slot('brasserie', 0, 18, 20, 'vape', ITEM_RESPAWN.vape));
   s.push(slot('zelt', 0, 30, 15, 'vape', ITEM_RESPAWN.vape));
+  // Kino: Bier und Cola an der Snacktheke
+  s.push(slot('kino', 0, 1, 12, 'bier', 20000));
+  s.push(slot('kino', 1, 2, 12, 'bier', 20000));
+  s.push(slot('kino', 0, 3, 12, 'cola', 20000));
 
   // Zorbas: Penne-Gyros am Tresen, dazu ein Bier
   s.push(slot('zorbas', 0, 2, 3, 'gyros', 15000));

@@ -8,6 +8,7 @@ import { render, renderOverview, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from './rend
 import { type Bubble, Voice } from './voice';
 import { MiniGame } from './MiniGames';
 import { March, RoomMusic } from './music';
+import { filmSource } from './kino-config';
 import { PARADE_RULES, paradeDistance } from './parade';
 import './pfingsten.css';
 
@@ -258,6 +259,7 @@ interface Hud {
   clock: string;
   toasts: Game['toasts'];
   place: string;
+  kino: boolean;
   players: { name: string; beers: number; me: boolean }[];
   standings: Game['standings'];
   drinking: boolean;
@@ -286,6 +288,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
   const [overview, setOverviewState] = useState(false);
   const playingRef = useRef<Building | null>(null);
   const [playing, setPlayingState] = useState<Building | null>(null);
+  const [film, setFilm] = useState(false);
   const setPlaying = (b: Building | null) => {
     playingRef.current = b;
     setPlayingState(b);
@@ -571,6 +574,12 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               }}
             />
           )}
+          {hud.kino && !film && !playing && (
+            <div class="pf-booth">
+              <button onClick={() => setFilm(true)}>🎬 Film ansehen</button>
+            </div>
+          )}
+          {film && hud.kino && <KinoFilm onClose={() => setFilm(false)} />}
           <CoupleBar c={hud.couple} game={gameRef.current!} online={net.online} />
           {net.online && Voice.available() && (
             <div class="pf-voice">
@@ -703,7 +712,7 @@ function makeHud(g: Game): Hud {
   const players = [g.self, ...g.bots, ...g.remoteActors()].map((a) => ({ name: a.name, beers: a.beers, me: a === g.self })).sort((a, b) => b.beers - a.beers);
   const name = (id: string | null) => (id ? { id, name: g.net.others.get(id)?.n ?? g.bots.find((b) => b.id === id)?.name ?? '?' } : null);
   const couple = { with: name(g.couple.with), req: name(g.couple.req), incoming: g.incomingCouple(), nearby: g.couple.with ? [] : g.nearbyForCouple() };
-  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, players, standings: g.standings, drinking: g.self.drinking > 0, couple, booth: g.boothNear() };
+  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, kino: g.self.map === 'kino', players, standings: g.standings, drinking: g.self.drinking > 0, couple, booth: g.boothNear() };
 }
 
 function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullable<Game['standings']>; isHost: boolean; onAgain: () => void; onClose: () => void }) {
@@ -734,6 +743,21 @@ function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullab
         <button class="btn grey" onClick={onClose}>
           Weiter rumlaufen
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** Film im Lili-Kino: YouTube oder eigene Videodatei, siehe kino-config.ts. */
+function KinoFilm({ onClose }: { onClose: () => void }) {
+  const f = filmSource();
+  return (
+    <div class="pf-mini" onClick={onClose}>
+      <div class="pf-film" onClick={(e) => e.stopPropagation()}>
+        {f?.kind === 'youtube' && <iframe src={f.src} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen title="Film im Lili-Kino" />}
+        {f?.kind === 'file' && <video src={f.src} controls autoPlay playsInline />}
+        {!f && <p>🎬 Der Film folgt bald.</p>}
+        <button onClick={onClose}>Schließen</button>
       </div>
     </div>
   );

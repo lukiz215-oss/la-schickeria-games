@@ -20,6 +20,7 @@ Top-down-Stadtspiel zum Wildeshauser Gildefest. Code in `src/pfingsten/`:
 - Einhaken (`engine.ts`, Abschnitt „Einhaken“): Zwei Spieler in der Nähe können sich einhaken. Wer zuletzt selbst steuert, führt, der andere läuft hinterher, auch durch Türen. Eingehakte bleiben im Video-Chat verbunden, egal wie weit oder in welchem Raum. Abgestimmt wird über die Felder `q`/`c`/`no`/`li` am eigenen Spielereintrag.
 - Jahrmarkt: Buden sind Gebäude mit Stil `bude` und `game` (`dosen`/`schiessen`); vorn an der Tür-Kachel erscheint der Spielen-Knopf, die Mini-Spiele stehen in `MiniGames.tsx`. Der Spielmannszug (`parade.ts`) zieht nach der Spielzeit über den Weg `parade` aus `stadt.json`, auf allen Handys gleich; die Marschmusik erzeugt `music.ts` im Browser.
 - Musik in Lokalen: `ROOM_SONGS` in `music.ts` legt fest, welche Lieder (aus `public/musik/`) in welchem Innenraum nacheinander laufen; der 🔊-Knopf schaltet sie mit aus. Wer an einem Vape-Automaten zieht, steht 45 s im Nebel (für alle sichtbar) und hört außerhalb der Lokale mit eigener Musik den Vapinator.
+- Lili-Kino: Innenraum `kino` in `map.ts`, der Film steht in `kino-config.ts` (`KINO_FILM`: YouTube-Link oder Datei aus `public/kino/`).
 - Zoom (＋/－, Mausrad) und Übersichtskarte (🗺️) in `render.ts`.
 - `voice.ts` + `worker/livekit-token.js`: Video-Chat bei Nähe über LiveKit. Ausgeblendet, solange in `livekit-config.ts` keine Worker-Adresse steht. Einrichtung: siehe Anleitung im Projekt.
 
