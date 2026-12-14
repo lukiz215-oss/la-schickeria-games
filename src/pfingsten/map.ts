@@ -13,7 +13,7 @@ export type MapId = string;
 export type BaseInterior = 'brasserie' | 'zorbas' | 'ratskeller' | 'saal' | 'zelt';
 export const BASE_INTERIORS: BaseInterior[] = ['brasserie', 'zorbas', 'ratskeller', 'saal', 'zelt'];
 
-export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'pommes' | 'runde' | 'wasser' | 'cola' | 'fanta';
+export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'pommes' | 'runde' | 'wasser' | 'cola' | 'fanta' | 'vape';
 
 /** Nieten sehen aus wie ein Getränk, kosten Zeit und zählen nicht. */
 export const NIETEN: ItemKind[] = ['wasser', 'cola', 'fanta'];
@@ -216,6 +216,7 @@ export const ITEM_RESPAWN: Record<ItemKind, number> = {
   mett: 60000,
   pommes: 25000,
   runde: 90000,
+  vape: 40000,
 };
 
 function stampStadt(d: StadtData): string[][] {
@@ -547,6 +548,9 @@ function buildSlots(d: StadtData): Slot[] {
   s.push(slot('brasserie', 0, 8, 18, 'charly', 150000));
   s.push(slot('brasserie', 0, 15, 14, 'wasser', 20000));
   s.push(slot('brasserie', 0, 10, 19, 'cola', 20000));
+  // Vape-Automaten (Brasserie, Festzelt; der auf dem Markt steht in stadt.json)
+  s.push(slot('brasserie', 0, 18, 20, 'vape', ITEM_RESPAWN.vape));
+  s.push(slot('zelt', 0, 30, 15, 'vape', ITEM_RESPAWN.vape));
 
   // Zorbas: Penne-Gyros am Tresen, dazu ein Bier
   s.push(slot('zorbas', 0, 2, 3, 'gyros', 15000));

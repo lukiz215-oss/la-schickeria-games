@@ -41,6 +41,8 @@ export interface RemotePlayer {
   no?: string;
   /** wann zuletzt selbst gesteuert (Serverzeit): wer zuletzt gelaufen ist, führt */
   li?: number;
+  /** Vape-Nebel bis (Serverzeit) */
+  v?: number;
 }
 
 export interface Meta {

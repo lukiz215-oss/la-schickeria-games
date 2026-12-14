@@ -230,6 +230,7 @@ const where: Record<keyof typeof ITEM_INFO, string> = {
   wasser: 'Steht zwischen den Bieren.',
   cola: 'Steht zwischen den Bieren.',
   fanta: 'Steht zwischen den Bieren.',
+  vape: 'Am Automaten in der Brasserie, auf dem Markt und im Festzelt.',
 };
 
 function Swatches({ label, colors, value, onPick }: { label: string; colors: string[]; value: number; onPick: (i: number) => void }) {
@@ -410,7 +411,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
         const pd = paradeDistance(game.now(), game.self.x, game.self.y);
         const near = Math.max(0, 1 - pd / PARADE_RULES.hearRadius);
         marchRef.current.setVolume(game.self.map === 'stadt' ? near * near : 0);
-        songRef.current.set(game.self.map, marchRef.current.muted);
+        songRef.current.set(game.self.map, marchRef.current.muted, (game.self.fx.vape ?? 0) > game.now());
         // Video-Chat: Abstände zu den anderen im selben Raum
         const v = voiceRef.current;
         if (v?.room) {
@@ -694,7 +695,7 @@ function makeHud(g: Game): Hud {
   }
   if (g.phase === 'ended') clock = 'Runde vorbei';
   const fx: Hud['fx'] = [];
-  const emo = { fisch: '🐟', gyros: '🍝', charly: '✨', mett: '🥖', rose: '🌹' } as const;
+  const emo = { fisch: '🐟', gyros: '🍝', charly: '✨', mett: '🥖', rose: '🌹', vape: '💨' } as const;
   for (const k of Object.keys(emo) as (keyof typeof emo)[]) {
     const until = g.self.fx[k];
     if (until && until > now) fx.push({ emoji: emo[k], left: Math.ceil((until - now) / 1000) });

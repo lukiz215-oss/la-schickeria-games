@@ -176,6 +176,8 @@ export class March {
 export const ROOM_SONGS: Partial<Record<string, string[]>> = {
   brasserie: ['la-schickeria-ist-schoen.mp3', 'thunsi.mp3', 'zapfhahntherapie.mp3'],
   zelt: ['wildeshausen-unsere-heimat.mp3'],
+  /** läuft, solange man vapt und kein Lokal eigene Musik hat */
+  vape: ['vapinator.mp3'],
 };
 
 /** Spielt die Lieder des Raums, in dem man gerade ist, nacheinander in Schleife. */
@@ -228,8 +230,9 @@ export class RoomMusic {
       });
   }
 
-  /** Raum, in dem der Spieler gerade ist. */
-  set(room: string, muted: boolean) {
+  /** Raum, in dem der Spieler gerade ist; vapt er, läuft außerhalb der Lokale mit Musik der Vapinator. */
+  set(map: string, muted: boolean, vaping = false) {
+    const room = map !== 'vape' && ROOM_SONGS[map] ? map : vaping ? 'vape' : map;
     if (room === this.room && muted === this.muted) return;
     const changed = room !== this.room;
     this.room = room;

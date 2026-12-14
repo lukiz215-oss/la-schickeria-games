@@ -1913,6 +1913,16 @@ function drawItem(kind: ItemKind): HTMLCanvasElement {
       for (const [x, h] of [[4, 5], [6, 6], [8, 5], [10, 6]]) P(x, 7 - h + 2, 2, h, '#ffd76a');
       P(7, 3, 3, 2, '#ffffff');
       break;
+    case 'vape':
+      // Einweg-Vape mit Dampfwölkchen
+      P(6, 5, 4, 10, '#7048e8');
+      P(6, 5, 4, 2, '#e64980');
+      P(7, 3, 2, 2, '#2a2a2a');
+      P(7, 9, 2, 1, '#a5d8ff');
+      P(3, 0, 3, 2, '#e9ecef');
+      P(9, 0, 3, 2, '#e9ecef');
+      P(5, 1, 5, 2, '#f8f9fa');
+      break;
     case 'runde':
       P(1, 11, 14, 3, '#c0c0c0');
       for (const x of [2, 6, 10]) {
