@@ -682,6 +682,26 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
       R(ctx, X + W / 2 - 7, fy + 14, 14, 10, '#6a4a8a');
       break;
     }
+    case 'bank': {
+      // V-Bank: heller Klinkerbau, Glasfront, blaues Schild
+      roof(0, H - 26, '#5a5f66');
+      const fy = Y + H - 26;
+      R(ctx, X, fy, W, 26, '#d8cbb3');
+      for (let k = 0; k < 26; k += 4) R(ctx, X, fy + k, W, 1, '#c4b69c');
+      R(ctx, X + 4, fy + 3, W - 8, 8, '#1d3f8f');
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 7px -apple-system, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('V-BANK', X + W / 2, fy + 7.5);
+      R(ctx, X + W - 22, fy + 4, 14, 6, '#f08a24');
+      for (let k = X + 6; k < X + W - 6; k += 14) R(ctx, k, fy + 13, 10, 9, '#9ec9e6');
+      const d = b.door ? (b.door.x - b.x) * 16 : W / 2 - 8;
+      R(ctx, X + d + 1, fy + 12, 14, 14, '#6c8aa8');
+      R(ctx, X + d + 2, fy + 13, 12, 13, '#b9dcf2');
+      R(ctx, X + d + 7, fy + 13, 1, 13, '#6c8aa8');
+      break;
+    }
     case 'fischbude': {
       R(ctx, X, Y, W, 16, '#f4f1ea');
       for (let k = 0; k < W; k += 6) R(ctx, X + k, Y, 3, 16, '#1f5fae');

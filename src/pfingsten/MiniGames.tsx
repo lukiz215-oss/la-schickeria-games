@@ -1,54 +1,98 @@
 /**
- * Mini-Spiele an den Jahrmarktsbuden: Dosenwerfen (wischen) und Schießbude (zielen, loslassen).
+ * Mini-Spiele: Dosenwerfen und Schießbude (Jahrmarkt), Glücksrad und Quiz (V-Bank), Bier zapfen (Job in der Brasserie).
  * Läuft als Fenster über dem Spiel; die Spielfigur steht so lange an der Bude.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { QUIZ } from './quiz';
 
 const W = 320;
 const H = 420;
 
-type Done = (won: boolean) => void;
+type Done = (won: boolean, amount?: number) => void;
+export type MiniGameId = 'dosen' | 'schiessen' | 'rad' | 'zapfen' | 'quiz';
 
-export function MiniGame({ game, onDone }: { game: 'dosen' | 'schiessen'; onDone: Done }) {
-  const [msg, setMsg] = useState(game === 'dosen' ? 'Wisch nach oben, um zu werfen. 3 Bälle für 6 Dosen.' : 'Ziel mit dem Finger, loslassen schießt. 3 Treffer aus 5 Schuss.');
-  const [left, setLeft] = useState(game === 'dosen' ? 3 : 5);
+const TITLE: Record<MiniGameId, string> = { dosen: '🥫 Dosenwerfen', schiessen: '🎯 Schießbude', rad: '🎡 Glücksrad', zapfen: '🍺 Bier zapfen', quiz: '❓ Quiz' };
+const HELP: Record<MiniGameId, string> = {
+  dosen: 'Wisch nach oben, um zu werfen. 3 Bälle für 6 Dosen.',
+  schiessen: 'Ziel mit dem Finger, loslassen schießt. 3 Treffer aus 5 Schuss.',
+  rad: 'Wisch über das Rad, um es anzuschubsen.',
+  zapfen: 'Finger drauf halten zum Zapfen, loslassen, wenn Bier und Schaum genau bis zum Eichstrich gehen.',
+  quiz: '',
+};
+
+export function MiniGame({ game, onDone }: { game: MiniGameId; onDone: Done }) {
+  const [msg, setMsg] = useState(HELP[game]);
+  const [left, setLeft] = useState(game === 'dosen' ? 3 : game === 'schiessen' ? 5 : 0);
   const [result, setResult] = useState<boolean | null>(null);
   const ref = useRef<HTMLCanvasElement>(null);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
+  const finish = (won: boolean, amount?: number) => {
+    setResult(won);
+    setTimeout(() => doneRef.current(won, amount), 1600);
+  };
 
   useEffect(() => {
+    if (game === 'quiz') return;
     const c = ref.current!;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     c.width = W * dpr;
     c.height = H * dpr;
     const ctx = c.getContext('2d')!;
     ctx.scale(dpr, dpr);
-    const finish = (won: boolean) => {
-      setResult(won);
-      setTimeout(() => doneRef.current(won), 1400);
-    };
     const pos = (e: PointerEvent) => {
       const r = c.getBoundingClientRect();
       return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
     };
-    const stop = game === 'dosen' ? dosen(ctx, c, pos, setLeft, setMsg, finish) : schiessen(ctx, c, pos, setLeft, setMsg, finish);
-    return stop;
+    const f = { dosen, schiessen, rad, zapfen }[game];
+    return f(ctx, c, pos, setLeft, setMsg, finish);
   }, []);
 
   return (
     <div class="pf-mini">
       <div class="pf-mini-card">
         <div class="pf-mini-head">
-          <b>{game === 'dosen' ? '🥫 Dosenwerfen' : '🎯 Schießbude'}</b>
-          <span>{game === 'dosen' ? `Bälle: ${left}` : `Schuss: ${left}`}</span>
+          <b>{TITLE[game]}</b>
+          {left > 0 && <span>{game === 'dosen' ? `Bälle: ${left}` : `Schuss: ${left}`}</span>}
           <button onClick={() => doneRef.current(false)} aria-label="Aufhören">
             ✕
           </button>
         </div>
-        <canvas ref={ref} class="pf-mini-canvas" style={{ aspectRatio: `${W} / ${H}` }} />
+        {game === 'quiz' ? <Quiz finish={finish} setMsg={setMsg} /> : <canvas ref={ref} class="pf-mini-canvas" style={{ aspectRatio: `${W} / ${H}` }} />}
         <p class={`pf-mini-msg ${result === true ? 'win' : result === false ? 'lose' : ''}`}>{msg}</p>
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Quiz an der V-Bank                                                   */
+/* ------------------------------------------------------------------ */
+
+function Quiz({ finish, setMsg }: { finish: Done; setMsg: (s: string) => void }) {
+  const [item] = useState(() => {
+    const it = QUIZ[Math.floor(Math.random() * QUIZ.length)];
+    const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+    return { q: it.q, answers: order.map((k) => ({ text: it.a[k], right: k === 0 })) };
+  });
+  const [picked, setPicked] = useState<number | null>(null);
+  return (
+    <div class="pf-quiz">
+      <p class="pf-quiz-q">{item.q}</p>
+      {item.answers.map((an, i) => (
+        <button
+          key={i}
+          disabled={picked !== null}
+          class={picked === null ? '' : an.right ? 'right' : picked === i ? 'wrong' : ''}
+          onClick={() => {
+            setPicked(i);
+            setMsg(an.right ? 'Richtig!' : `Falsch. Richtig ist: ${item.answers.find((x) => x.right)!.text}`);
+            finish(an.right);
+          }}
+        >
+          {an.text}
+        </button>
+      ))}
     </div>
   );
 }
@@ -395,5 +439,231 @@ function schiessen(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, pos: Pos
     c.removeEventListener('pointerdown', down);
     c.removeEventListener('pointermove', move);
     c.removeEventListener('pointerup', up);
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Glücksrad an der V-Bank                                              */
+/* ------------------------------------------------------------------ */
+
+const RAD = [20, 30, 25, 40, 20, 35, 25, 30];
+const RAD_COLS = ['#c8102e', '#1d4f8f', '#e9c46a', '#2f7a34', '#c8102e', '#1d4f8f', '#e9c46a', '#2f7a34'];
+
+function rad(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, pos: Pos, _setLeft: (n: number) => void, setMsg: (s: string) => void, finish: Done) {
+  const cx = W / 2;
+  const cy = H / 2 + 10;
+  const R = 140;
+  const seg = (Math.PI * 2) / RAD.length;
+  let ang = Math.random() * Math.PI * 2;
+  let vel = 0;
+  let spun = false;
+  let over = false;
+  let raf = 0;
+  let last = performance.now();
+  let drag: { a: number; t: number; a0: number } | null = null;
+  const angAt = (p: { x: number; y: number }) => Math.atan2(p.y - cy, p.x - cx);
+
+  const draw = () => {
+    ctx.fillStyle = '#0d0a08';
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < RAD.length; i++) {
+      ctx.fillStyle = RAD_COLS[i];
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, R, ang + i * seg, ang + (i + 1) * seg);
+      ctx.closePath();
+      ctx.fill();
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang + (i + 0.5) * seg);
+      ctx.fillStyle = RAD_COLS[i] === '#e9c46a' ? '#1a1208' : '#fff';
+      ctx.font = '800 22px -apple-system, system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(RAD[i]), R - 14, 0);
+      ctx.restore();
+    }
+    ctx.strokeStyle = '#e9c46a';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#e9c46a';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1a1208';
+    ctx.font = '800 13px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('V', cx, cy + 1);
+    // Zeiger oben
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(cx - 14, cy - R - 22);
+    ctx.lineTo(cx + 14, cy - R - 22);
+    ctx.lineTo(cx, cy - R + 8);
+    ctx.closePath();
+    ctx.fill();
+  };
+  const result = () => {
+    // Zeiger steht oben (−90°): welches Feld liegt dort?
+    const a = (((-Math.PI / 2 - ang) % (Math.PI * 2)) + Math.PI * 4) % (Math.PI * 2);
+    return RAD[Math.floor(a / seg) % RAD.length];
+  };
+  const loop = (t: number) => {
+    const dt = Math.min(0.05, (t - last) / 1000);
+    last = t;
+    if (!drag) {
+      ang += vel * dt;
+      vel *= Math.pow(0.55, dt);
+      if (spun && Math.abs(vel) < 0.15 && !over) {
+        over = true;
+        vel = 0;
+        const n = result();
+        setMsg(`${n} Taler!`);
+        finish(true, n);
+      }
+    }
+    draw();
+    raf = requestAnimationFrame(loop);
+  };
+  const down = (e: PointerEvent) => {
+    if (spun) return;
+    const a = angAt(pos(e));
+    drag = { a, t: performance.now(), a0: ang };
+    c.setPointerCapture(e.pointerId);
+  };
+  const move = (e: PointerEvent) => {
+    if (!drag) return;
+    const a = angAt(pos(e));
+    let d = a - drag.a;
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    const now = performance.now();
+    vel = (d / Math.max(0.016, (now - drag.t) / 1000)) * 0.7 + vel * 0.3;
+    ang += d;
+    drag.a = a;
+    drag.t = now;
+  };
+  const up = () => {
+    if (!drag) return;
+    drag = null;
+    if (Math.abs(vel) < 4) vel = (vel >= 0 ? 1 : -1) * (6 + Math.random() * 4); // zu schwach: das Rad dreht trotzdem
+    vel = Math.sign(vel) * Math.min(Math.abs(vel), 22);
+    spun = true;
+    setMsg('Es dreht sich …');
+  };
+  c.addEventListener('pointerdown', down);
+  c.addEventListener('pointermove', move);
+  c.addEventListener('pointerup', up);
+  c.addEventListener('pointercancel', up);
+  raf = requestAnimationFrame(loop);
+  return () => {
+    cancelAnimationFrame(raf);
+    c.removeEventListener('pointerdown', down);
+    c.removeEventListener('pointermove', move);
+    c.removeEventListener('pointerup', up);
+    c.removeEventListener('pointercancel', up);
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Job: Bier zapfen in der Brasserie                                    */
+/* ------------------------------------------------------------------ */
+
+function zapfen(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, _pos: Pos, _setLeft: (n: number) => void, setMsg: (s: string) => void, finish: Done) {
+  const gx = W / 2 - 55;
+  const gw = 110;
+  const top = 120;
+  const bottom = 370;
+  const mark = top + 40; // Eichstrich
+  let beer = 0; // Füllhöhe in px
+  let foam = 0;
+  let tapping = false;
+  let over = false;
+  let raf = 0;
+  let last = performance.now();
+  const draw = () => {
+    ctx.fillStyle = '#2a1a12';
+    ctx.fillRect(0, 0, W, H);
+    // Zapfhahn
+    ctx.fillStyle = '#c0c4c8';
+    ctx.fillRect(W / 2 - 10, 20, 20, 70);
+    ctx.fillRect(W / 2 - 40, 20, 80, 16);
+    ctx.fillStyle = '#e9c46a';
+    ctx.fillRect(W / 2 - 6, 0, 12, 24);
+    if (tapping) {
+      ctx.fillStyle = '#f2b632';
+      ctx.fillRect(W / 2 - 3, 90, 6, bottom - 90 - beer - foam);
+    }
+    // Glas
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(gx, top, gw, bottom - top);
+    ctx.fillStyle = '#f2b632';
+    ctx.fillRect(gx + 4, bottom - beer, gw - 8, beer);
+    ctx.fillStyle = '#fffaf0';
+    ctx.fillRect(gx + 4, bottom - beer - foam, gw - 8, foam);
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(gx, top, gw, bottom - top);
+    // Eichstrich
+    ctx.fillStyle = '#ff5a5a';
+    ctx.fillRect(gx - 14, mark - 1, gw + 28, 3);
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 12px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('0,5 l', gx + gw + 8, mark - 6);
+  };
+  const end = () => {
+    if (over) return;
+    over = true;
+    tapping = false;
+    const level = bottom - beer - foam;
+    const off = Math.abs(level - mark);
+    const goodFoam = foam >= 14 && foam <= 40;
+    const q = Math.max(0, 1 - off / 30) * (goodFoam ? 1 : 0.6);
+    if (level < top) {
+      setMsg('Übergelaufen!');
+      finish(false);
+    } else if (q < 0.35) {
+      setMsg('Zu weit weg vom Eichstrich');
+      finish(false);
+    } else {
+      setMsg(q > 0.85 ? 'Wie vom Wirt persönlich!' : 'Kann man so servieren');
+      finish(true, q);
+    }
+  };
+  const loop = (t: number) => {
+    const dt = Math.min(0.05, (t - last) / 1000);
+    last = t;
+    if (tapping) {
+      beer += 95 * dt;
+      foam = Math.min(60, foam + 18 * dt);
+      if (bottom - beer - foam < top - 6) end();
+    } else if (!over && beer > 0) {
+      foam = Math.max(0, foam - 4 * dt); // Schaum setzt sich ab
+    }
+    draw();
+    raf = requestAnimationFrame(loop);
+  };
+  const down = (e: PointerEvent) => {
+    if (over) return;
+    tapping = true;
+    c.setPointerCapture(e.pointerId);
+  };
+  const up = () => {
+    if (!tapping) return;
+    end();
+  };
+  c.addEventListener('pointerdown', down);
+  c.addEventListener('pointerup', up);
+  c.addEventListener('pointercancel', up);
+  raf = requestAnimationFrame(loop);
+  return () => {
+    cancelAnimationFrame(raf);
+    c.removeEventListener('pointerdown', down);
+    c.removeEventListener('pointerup', up);
+    c.removeEventListener('pointercancel', up);
   };
 }

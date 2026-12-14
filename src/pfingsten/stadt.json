@@ -79,7 +79,8 @@
     {"id":"schiessbude","name":"Schießbude","style":"bude","x":46,"y":47,"w":3,"h":2,"door":{"x":47,"y":47},"game":"schiessen"},
     {"id":"neuesrathaus","name":"Stadthaus","style":"neuesrathaus","x":18,"y":51,"w":9,"h":6},
     {"id":"pommesbude","name":"Pommesbude","style":"pommesbude","x":15,"y":35,"w":3,"h":2},
-    {"id":"buehne","name":"Bühne","style":"buehne","x":27,"y":31,"w":3,"h":4}
+    {"id":"buehne","name":"Bühne","style":"buehne","x":27,"y":31,"w":3,"h":4},
+    {"id":"bank","name":"V-Bank","style":"bank","x":3,"y":6,"w":7,"h":5,"door":{"x":6,"y":10},"game":"bank"}
   ],
   "items": [
     {"x":13,"y":40,"kind":"bier"},

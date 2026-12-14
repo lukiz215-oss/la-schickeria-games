@@ -29,6 +29,8 @@ export interface Slot {
   respawn: number;
   /** Walkable Kachel, von der aus man es greift (für Bots) */
   stand: { x: number; y: number };
+  /** Verkaufsstelle: muss mit Talern gekauft werden (Tresen, Buden, Automaten) */
+  shop: boolean;
 }
 
 export interface Door {
@@ -43,12 +45,12 @@ export interface Door {
   b: number;
 }
 
-export type BoothGame = 'dosen' | 'schiessen';
+export type BoothGame = 'dosen' | 'schiessen' | 'bank';
 
 export interface Building {
   id: string;
   name: string;
-  style: 'brasserie' | 'zorbas' | 'rathaus' | 'neuesrathaus' | 'zelt' | 'kino' | 'fischbude' | 'pommesbude' | 'bude' | 'buehne' | 'lokal';
+  style: 'brasserie' | 'zorbas' | 'rathaus' | 'neuesrathaus' | 'zelt' | 'kino' | 'fischbude' | 'pommesbude' | 'bude' | 'buehne' | 'bank' | 'lokal';
   x: number;
   y: number;
   w: number;
@@ -553,8 +555,12 @@ function standFor(map: GameMap, x: number, y: number) {
   return { x: tx, y: ty };
 }
 
+/** Was draußen nicht an einer Bude steht, ist ein seltenes Freigetränk. */
+const STADT_SHOP: ItemKind[] = ['fisch', 'pommes', 'vape', 'gyros'];
+
 function slot(map: MapId, i: number, x: number, y: number, kind: ItemKind, respawn: number): Slot {
-  return { id: `${map}-${kind}-${i}`, map, x: x + 0.5, y: y + 0.5, kind, respawn, stand: standFor(MAPS[map], x, y) };
+  const shop = map !== 'stadt' || STADT_SHOP.includes(kind);
+  return { id: `${map}-${kind}-${i}`, map, x: x + 0.5, y: y + 0.5, kind, respawn: shop ? respawn : respawn * 3, stand: standFor(MAPS[map], x, y), shop };
 }
 
 function buildSlots(d: StadtData): Slot[] {

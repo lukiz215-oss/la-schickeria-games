@@ -33,8 +33,33 @@ export const RULES = {
   roundMs: 5 * 60 * 1000,
   boothCooldown: 45000, // so lange bis man an derselben Bude wieder spielen darf
   vapeMs: 45000, // so lange steht man nach einer Vape im Nebel
-  roseMs: 30000, // Rose aus der Schießbude: so lange lässt einen das Ordnungsamt in Ruhe
+  roseMs: 30000,
+  startTaler: 50, // Schickeria-Taler zu Beginn jeder Runde
+  boothCost: 3, // Einsatz an Dosenwerfen und Schießbude
+  boothWin: [5, 10], // Gewinn in Talern
+  bankCooldown: 120000, // Glücksrad und Quiz an der V-Bank: so lange bis zum nächsten Versuch
+  bankWin: [20, 40],
+  jobCooldown: 60000, // Bier zapfen in der Brasserie
+  jobWin: [3, 8],
+  giftEvery: [40000, 70000], // so oft gibt ein Bot in der Nähe ein Bier aus // Rose aus der Schießbude: so lange lässt einen das Ordnungsamt in Ruhe
 };
+
+/** Preise in Schickeria-Talern */
+export const PRICES: Record<ItemKind, number> = { bier: 4, kurzer: 5, wasser: 2, cola: 2, fanta: 2, fisch: 5, gyros: 8, pommes: 4, mett: 4, charly: 15, runde: 20, vape: 8 };
+
+export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen';
+export interface Station {
+  id: string;
+  game: StationGame;
+  name: string;
+  cost: number;
+  /** Sekunden bis zum nächsten Versuch, 0 = jetzt */
+  wait: number;
+}
+/** Zapfhahn für den Job in der Brasserie (Stehplatz am Durchgang der Theke) */
+const ZAPF_SPOT = { map: 'brasserie', x: 8.5, y: 9.5 };
+
+const rnd = ([a, b]: number[]) => a + Math.floor(Math.random() * (b - a + 1));
 
 export const ITEM_INFO: Record<ItemKind, { name: string; text: string; emoji: string }> = {
   bier: { name: 'Bier', text: 'Austrinken, dann zählt es', emoji: '🍺' },
@@ -68,6 +93,8 @@ export interface Actor {
   /** trinkt gerade eine Niete */
   niete: boolean;
   bladder: number;
+  /** Schickeria-Taler */
+  taler: number;
   fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose' | 'vape', number>>; // läuft ab um (Zeit)
   peeUntil: number;
   caughtUntil: number;
@@ -176,6 +203,7 @@ export class Game {
       this.step(b, hooked ? this.coupledInput(b, this.self, { x: 0, y: 0 }) : this.botInput(b, now, dt), dt, now, hooked ? RULES.speed * 1.1 : RULES.botSpeed);
     }
     this.patrol(now);
+    this.botGifts();
     this.updateParade(now, dt);
     this.smoothRemotes(dt);
     this.toasts = this.toasts.filter((t) => t.until > Date.now());
@@ -194,38 +222,6 @@ export class Game {
   /* ------------------------------------------------------------ */
   /* Jahrmarktsbuden und Spielmannszug                               */
   /* ------------------------------------------------------------ */
-
-  private boothUntil = new Map<string, number>();
-
-  /** Bude, vor der man gerade steht (nur draußen). */
-  boothNear(): { b: Building; wait: number } | null {
-    const a = this.self;
-    if (a.map !== 'stadt' || a.peeUntil > this.now()) return null;
-    for (const b of BUILDINGS) {
-      if (!b.game || !b.door) continue;
-      const f = doorDir(b, b.door);
-      if (Math.hypot(b.door.x + 0.5 + f.ox * 0.9 - a.x, b.door.y + 0.5 + f.oy * 0.9 - a.y) > 1.5) continue;
-      return { b, wait: Math.max(0, Math.ceil(((this.boothUntil.get(b.id) ?? 0) - Date.now()) / 1000)) };
-    }
-    return null;
-  }
-
-  /** Ergebnis eines Mini-Spiels an der Bude. */
-  boothResult(b: Building, won: boolean) {
-    this.boothUntil.set(b.id, Date.now() + RULES.boothCooldown);
-    const a = this.self;
-    if (!won) {
-      this.toast(b.game === 'dosen' ? 'Nicht alle Dosen gefallen' : 'Daneben', 'In 45 Sekunden nochmal', '😅');
-      return;
-    }
-    if (b.game === 'dosen') {
-      if (this.counts()) a.beers += RULES.kurzer;
-      this.toast('Alle Dosen weg!', `Ein Kurzer aufs Haus: +${RULES.kurzer} Bier`, '🥃');
-    } else {
-      a.fx.rose = this.now() + RULES.roseMs;
-      this.toast('Volltreffer! Eine Rose', '30 Sekunden lässt dich das Ordnungsamt in Ruhe', '🌹');
-    }
-  }
 
   /** Spielmannszug: Ansage, wenn er losgeht, und Freibier fürs Mitlaufen. */
   paradeAlong = 0;
@@ -418,12 +414,13 @@ export class Game {
       this.standings = null;
       for (const a of [this.self, ...this.bots]) {
         a.beers = 0;
+        a.taler = RULES.startTaler;
         a.bladder = 0;
         a.drinking = 0;
         a.fx = {};
         a.peeUntil = 0;
       }
-      this.toast('Los geht’s!', 'Trink so viele Biere wie möglich', '🍺');
+      this.toast('Los geht’s!', `Trink so viele Biere wie möglich. Du hast ${RULES.startTaler} Taler`, '🍺');
     }
     if (phase === 'ended' && this.phase === 'running') this.snapshotStandings();
     if (phase === 'ended' && !this.standings && this.lastRoundId === m.roundId) this.snapshotStandings();
@@ -548,6 +545,7 @@ export class Game {
       if (s.map !== a.map) continue;
       const reach = walkable(map, s.x, s.y) ? 0.75 : 1.25;
       if (Math.abs(s.x - a.x) > reach || Math.abs(s.y - a.y) > reach + 0.2) continue;
+      if (s.shop && !a.bot) continue; // kaufen geht nur per Knopf
       if (!this.wants(a, s.kind, now) || !this.isAvailable(s)) continue;
       this.take(a, s);
     }
@@ -573,17 +571,145 @@ export class Game {
     }
   }
 
-  private take(a: Actor, s: Slot) {
+  private take(a: Actor, s: Slot, onFail?: () => void) {
     const net = this.net;
     if (!this.net.online) {
       if ((net as LocalNet).claimSync(s.id, s.respawn)) this.apply(a, s.kind);
+      else onFail?.();
       return;
     }
     this.pendingClaims.add(s.id);
     net.claim(s.id, s.respawn).then((ok) => {
       this.pendingClaims.delete(s.id);
       if (ok) this.apply(a, s.kind);
+      else onFail?.();
     });
+  }
+
+  /* ------------------------------------------------------------ */
+  /* Schickeria-Taler: kaufen, Stationen, Geschenke                  */
+  /* ------------------------------------------------------------ */
+
+  /** Verkaufsstelle, an der man gerade steht. */
+  shopNear(): { slot: Slot; price: number; why: string } | null {
+    const a = this.self;
+    const now = this.now();
+    if (a.peeUntil > now) return null;
+    const map = MAPS[a.map];
+    let best: { slot: Slot; d: number } | null = null;
+    for (const s of SLOTS) {
+      if (!s.shop || s.map !== a.map || !this.isAvailable(s)) continue;
+      const reach = walkable(map, s.x, s.y) ? 1 : 1.5;
+      const d = Math.hypot(s.x - a.x, s.y - a.y);
+      if (d > reach || (best && best.d <= d)) continue;
+      best = { slot: s, d };
+    }
+    if (!best) return null;
+    const s = best.slot;
+    const price = PRICES[s.kind];
+    let why = '';
+    if (a.taler < price) why = 'Zu wenig Taler';
+    else if (!this.wants(a, s.kind, now)) why = a.bladder >= RULES.bladder ? 'Erst aufs Klo' : a.drinking > 0 ? 'Erst austrinken' : 'Gerade nicht';
+    return { slot: s, price, why };
+  }
+
+  buy(s: Slot) {
+    const a = this.self;
+    const price = PRICES[s.kind];
+    if (a.taler < price || !this.wants(a, s.kind, this.now()) || !this.isAvailable(s)) return;
+    a.taler -= price;
+    this.take(a, s, () => {
+      a.taler += price;
+      this.toast('Zu spät, schon weg', 'Taler zurück', '🙈', true);
+    });
+  }
+
+  private stationUntil = new Map<string, number>();
+  private wait(id: string) {
+    return Math.max(0, Math.ceil(((this.stationUntil.get(id) ?? 0) - Date.now()) / 1000));
+  }
+
+  /** Spiele, Bank und Job, an denen man gerade steht. */
+  stationsNear(): Station[] {
+    const a = this.self;
+    if (a.peeUntil > this.now()) return [];
+    if (a.map === ZAPF_SPOT.map) return Math.hypot(a.x - ZAPF_SPOT.x, a.y - ZAPF_SPOT.y) <= 1.4 ? [{ id: 'zapfen', game: 'zapfen', name: 'Bier zapfen', cost: 0, wait: this.wait('zapfen') }] : [];
+    if (a.map !== 'stadt') return [];
+    for (const b of BUILDINGS) {
+      if (!b.game || !b.door) continue;
+      const f = doorDir(b, b.door);
+      if (Math.hypot(b.door.x + 0.5 + f.ox * 0.9 - a.x, b.door.y + 0.5 + f.oy * 0.9 - a.y) > 1.5) continue;
+      if (b.game === 'bank')
+        return [
+          { id: 'bank-rad', game: 'rad', name: 'Glücksrad', cost: 0, wait: this.wait('bank-rad') },
+          { id: 'bank-quiz', game: 'quiz', name: 'Quiz', cost: 0, wait: this.wait('bank-quiz') },
+        ];
+      return [{ id: b.id, game: b.game, name: b.name, cost: RULES.boothCost, wait: this.wait(b.id) }];
+    }
+    return [];
+  }
+
+  /** Einsatz zahlen; false, wenn das Geld nicht reicht. */
+  startStation(st: Station) {
+    if (st.wait > 0) return false;
+    if (this.self.taler < st.cost) {
+      this.toast('Zu wenig Taler', `Einsatz ${st.cost} Taler. Geld gibt es an der V-Bank`, '🪙', true);
+      return false;
+    }
+    this.self.taler -= st.cost;
+    return true;
+  }
+
+  /** Ergebnis einer Station. amount: Betrag vom Glücksrad oder Güte beim Zapfen (0 bis 1). */
+  stationResult(st: Station, won: boolean, amount = 0) {
+    const a = this.self;
+    const cool = st.game === 'rad' || st.game === 'quiz' ? RULES.bankCooldown : st.game === 'zapfen' ? RULES.jobCooldown : RULES.boothCooldown;
+    this.stationUntil.set(st.id, Date.now() + cool);
+    const pay = (n: number, text: string, emoji: string) => {
+      a.taler += n;
+      this.toast(text, `+${n} Taler`, emoji);
+    };
+    switch (st.game) {
+      case 'rad':
+        pay(amount, 'Glücksrad', '🎡');
+        return;
+      case 'quiz':
+        if (won) pay(rnd(RULES.bankWin), 'Richtig!', '🧠');
+        else this.toast('Leider falsch', 'In 2 Minuten nochmal', '🤔', true);
+        return;
+      case 'zapfen': {
+        const n = Math.round(RULES.jobWin[0] + (RULES.jobWin[1] - RULES.jobWin[0]) * amount);
+        if (won) pay(n, amount > 0.85 ? 'Perfekt gezapft!' : 'Gut gezapft', '🍺');
+        else this.toast('Daneben gezapft', 'In einer Minute nochmal', '🫗', true);
+        return;
+      }
+      default:
+        if (!won) {
+          this.toast(st.game === 'dosen' ? 'Nicht alle Dosen gefallen' : 'Daneben', 'In 45 Sekunden nochmal', '😅');
+          return;
+        }
+        a.taler += rnd(RULES.boothWin);
+        if (st.game === 'dosen') {
+          if (this.counts()) a.beers += RULES.kurzer;
+          this.toast('Alle Dosen weg!', `Gewinn in Talern und ein Kurzer aufs Haus: +${RULES.kurzer} Bier`, '🥃');
+        } else {
+          a.fx.rose = this.now() + RULES.roseMs;
+          this.toast('Volltreffer! Taler und eine Rose', '30 Sekunden lässt dich das Ordnungsamt in Ruhe', '🌹');
+        }
+    }
+  }
+
+  /** Bots geben ab und zu ein Bier aus, wenn man neben ihnen steht. */
+  private nextGift = Date.now() + 30000;
+  private botGifts() {
+    if (!this.bots.length || Date.now() < this.nextGift) return;
+    const me = this.self;
+    const near = this.bots.filter((b) => b.map === me.map && Math.hypot(b.x - me.x, b.y - me.y) <= 4);
+    if (!near.length || !this.wants(me, 'bier', this.now())) return;
+    const b = near[Math.floor(Math.random() * near.length)];
+    this.nextGift = Date.now() + rnd(RULES.giftEvery);
+    this.apply(me, 'bier');
+    this.toast(`${b.name} gibt dir ein Bier aus!`, 'Prost!', '🍻');
   }
 
   private apply(a: Actor, kind: ItemKind) {
@@ -763,7 +889,7 @@ export class Game {
 }
 
 function mkActor(id: string, name: string, look: Look, map: MapId, x: number, y: number): Actor {
-  return { id, name, look, map, x, y, dir: 0, moving: false, anim: 0, beers: 0, drinking: 0, drinkTotal: 1, niete: false, bladder: 0, fx: {}, peeUntil: 0, caughtUntil: 0, doorCooldown: 0, entry: -1 };
+  return { id, name, look, map, x, y, dir: 0, moving: false, anim: 0, beers: 0, drinking: 0, drinkTotal: 1, niete: false, bladder: 0, taler: RULES.startTaler, fx: {}, peeUntil: 0, caughtUntil: 0, doorCooldown: 0, entry: -1 };
 }
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
