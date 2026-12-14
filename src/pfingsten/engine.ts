@@ -627,7 +627,8 @@ export class Game {
   }
 
   private stationUntil = new Map<string, number>();
-  private wait(id: string) {
+  /** Sekunden bis ein Spiel oder Job wieder geht (0 = sofort). */
+  wait(id: string) {
     return Math.max(0, Math.ceil(((this.stationUntil.get(id) ?? 0) - Date.now()) / 1000));
   }
 

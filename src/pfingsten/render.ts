@@ -260,10 +260,15 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
       const X = sx(lx);
       const Y = sy(ly);
       if (X < -200 || Y < -50 || X > v.W + 200 || Y > v.H + 50) continue;
-      tag(b.name, X, Y, b.door ? 'rgba(20,16,10,0.82)' : 'rgba(20,16,10,0.55)', b.door ? '#f6dfa0' : '#ddd');
+      const job = JOBS.some((j) => j.map === b.interior);
+      tag(job ? `💼 ${b.name}` : b.name, X, Y, b.door ? 'rgba(20,16,10,0.82)' : 'rgba(20,16,10,0.55)', b.door ? '#f6dfa0' : '#ddd');
     }
   else for (const w of map.wc) tag('WC', sx(w.x), sy(w.y) - 0.2 * tile, 'rgba(20,16,10,0.75)', '#9fd3ff');
-  for (const j of JOBS) if (j.map === me.map) tag(`💼 ${j.name}`, sx(j.x), sy(j.y) - 1.1 * tile, 'rgba(233,196,106,0.95)', '#1a1208');
+  for (const j of JOBS) {
+    if (j.map !== me.map) continue;
+    const w = g.wait(j.id);
+    tag(w ? `💼 ${j.name} · ${w} s` : `💼 ${j.name}`, sx(j.x), sy(j.y) - 1.9 * tile, w ? 'rgba(90,84,72,0.9)' : 'rgba(233,196,106,0.95)', w ? '#e8e2d4' : '#1a1208');
+  }
 
   for (const a of actors) {
     const X = sx(a.x);
