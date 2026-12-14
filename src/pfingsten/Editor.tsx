@@ -40,6 +40,7 @@ const STYLES: { id: Building['style']; name: string }[] = [
   { id: 'kino', name: 'Kino' },
   { id: 'fischbude', name: 'Fischbude' },
   { id: 'pommesbude', name: 'Pommesbude' },
+  { id: 'bank', name: 'V-Bank (Glücksrad, Quiz)' },
   { id: 'buehne', name: 'Bühne mit Band' },
   { id: 'bude', name: 'Jahrmarktsbude' },
 ];

@@ -682,6 +682,26 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
       R(ctx, X + W / 2 - 7, fy + 14, 14, 10, '#6a4a8a');
       break;
     }
+    case 'bank': {
+      // V-Bank: heller Klinkerbau, Glasfront, blaues Schild
+      roof(0, H - 26, '#5a5f66');
+      const fy = Y + H - 26;
+      R(ctx, X, fy, W, 26, '#d8cbb3');
+      for (let k = 0; k < 26; k += 4) R(ctx, X, fy + k, W, 1, '#c4b69c');
+      R(ctx, X + 4, fy + 3, W - 8, 8, '#1d3f8f');
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 7px -apple-system, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('V-BANK', X + W / 2, fy + 7.5);
+      R(ctx, X + W - 22, fy + 4, 14, 6, '#f08a24');
+      for (let k = X + 6; k < X + W - 6; k += 14) R(ctx, k, fy + 13, 10, 9, '#9ec9e6');
+      const d = b.door ? (b.door.x - b.x) * 16 : W / 2 - 8;
+      R(ctx, X + d + 1, fy + 12, 14, 14, '#6c8aa8');
+      R(ctx, X + d + 2, fy + 13, 12, 13, '#b9dcf2');
+      R(ctx, X + d + 7, fy + 13, 1, 13, '#6c8aa8');
+      break;
+    }
     case 'fischbude': {
       R(ctx, X, Y, W, 16, '#f4f1ea');
       for (let k = 0; k < W; k += 6) R(ctx, X + k, Y, 3, 16, '#1f5fae');
@@ -849,6 +869,7 @@ const STYLES: Record<string, Style> = {
   zorbas: { floor: '#e9e4d8', floor2: '#d9d2c2', wall: '#f7f5ef', wallTop: '#1d4f8f', counter: '#f4f1ea', counterTop: '#2563a8', table: '#f4f1ea' },
   ratskeller: { floor: '#8e8174', floor2: '#7f7366', wall: '#a1412d', wallTop: '#4a1d16', counter: '#4a2a18', counterTop: '#7a4a28', table: '#5a3418' },
   saal: { floor: '#a8794a', floor2: '#946a40', wall: '#f2efe8', wallTop: '#3a2a1e', counter: '#5a3418', counterTop: '#8a5a32', table: '#ffffff' },
+  kino: { floor: '#5a1a24', floor2: '#4a141d', wall: '#2a2a33', wallTop: '#121218', counter: '#2a2a33', counterTop: '#c9a23a', table: '#2a2a33' },
   zelt: { floor: '#8d8f91', floor2: '#818385', wall: '#f7f7f5', wallTop: '#c9ced4', counter: '#b3262d', counterTop: '#9a6a3a', table: '#f4f4f2' },
 };
 
@@ -869,6 +890,12 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
   const Y = y * 32;
   const n = (k: number) => hash(x * 32 + k, y * 32 + k * 3, 41);
   const floor = () => {
+    if (map.style === 'kino') {
+      // roter Kinoteppich mit Muster
+      R(ctx, X, Y, 32, 32, s.floor);
+      if ((x + y) % 2 === 0) R(ctx, X + 14, Y + 14, 4, 4, s.floor2);
+      return;
+    }
     if (map.style === 'zorbas') {
       R(ctx, X, Y, 32, 32, (x + y) % 2 ? s.floor : s.floor2);
       R(ctx, X, Y, 32, 1, '#c9c0ad');
@@ -1191,7 +1218,21 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
       R(ctx, X, Y + 10, 32, 2, '#e0b878');
       R(ctx, X, Y + 19, 32, 2, '#7a5a32');
       break;
+    case 'Z':
+      // Leinwand
+      R(ctx, X, Y, 32, 32, '#121218');
+      R(ctx, X, Y + 4, 32, 22, '#dfe6ee');
+      R(ctx, X, Y + 26, 32, 3, '#8a1a24');
+      break;
     case 'c':
+      if (map.style === 'kino') {
+        // roter Kinosessel
+        floor();
+        R(ctx, X + 4, Y + 6, 24, 20, '#2a0d12');
+        R(ctx, X + 6, Y + 10, 20, 14, '#b3262d');
+        R(ctx, X + 6, Y + 6, 20, 5, '#8a1a24');
+        break;
+      }
       R(ctx, X + 9, Y + 8, 14, 14, '#4a2a16');
       R(ctx, X + 10, Y + 9, 12, 10, map.style === 'zorbas' ? '#2563a8' : '#7a3a1e');
       R(ctx, X + 9, Y + 4, 14, 5, '#3a2010');

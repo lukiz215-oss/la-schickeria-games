@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS, SPR_H, SPR_W } from './art';
-import { Game, ITEM_INFO, RULES } from './engine';
-import { type Building, DEFAULT_STADT, MAPS, NIETEN, setStadt } from './map';
+import { Game, ITEM_INFO, PRICES, RULES, type Station } from './engine';
+import { DEFAULT_STADT, MAPS, NIETEN, setStadt } from './map';
 import { isCustomMapActive, loadCustomMap, setCustomMapActive } from './custom-map';
 import { FireNet, LocalNet, type Net } from './net';
 import { render, renderOverview, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from './render';
 import { type Bubble, Voice } from './voice';
 import { MiniGame } from './MiniGames';
 import { March, RoomMusic } from './music';
+import { filmSource } from './kino-config';
 import { PARADE_RULES, paradeDistance } from './parade';
 import './pfingsten.css';
 
@@ -196,16 +197,19 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
 
       <div class="card pf-help">
         <span class="label">Spezials</span>
+        <p>
+          <b>🪙 Schickeria-Taler</b> Jeder startet mit {RULES.startTaler} Talern. Am Tresen, an den Buden und am Automaten wird bezahlt. Neues Geld gibt es an der V-Bank (Glücksrad und Quiz, je alle 2 Minuten), beim Bier zapfen in der Brasserie und an den Jahrmarktsbuden ({RULES.boothCost} Taler Einsatz, {RULES.boothWin[0]} bis {RULES.boothWin[1]} Taler Gewinn). Ab und zu steht ein Freibier herum oder ein Gildebruder gibt eins aus.
+        </p>
         {(Object.keys(ITEM_INFO) as (keyof typeof ITEM_INFO)[]).filter((k) => !NIETEN.includes(k)).map((k) => (
           <p key={k}>
             <b>
-              {ITEM_INFO[k].emoji} {ITEM_INFO[k].name}
+              {ITEM_INFO[k].emoji} {ITEM_INFO[k].name} · {PRICES[k]} 🪙
             </b>{' '}
             {where[k]} {ITEM_INFO[k].text}.
           </p>
         ))}
         <p>
-          <b>💧🥤🍊 Nieten</b> Wasser, Cola und Fanta stehen zwischen den Bieren. Austrinken kostet Zeit und füllt die Blase, zählt aber nicht.
+          <b>💧🥤🍊 Nieten</b> Wasser, Cola und Fanta stehen auch mal als Freigetränk herum oder am Tresen. Austrinken kostet Zeit und füllt die Blase, zählt aber nicht.
         </p>
         <p>
           <b>🚻 Pinkelpause</b> Nach {RULES.bladder} Bier ist die Blase voll. Erst nach dem Klo (Dixi am Gildeplatz oder WC drinnen) gibt es wieder Bier.
@@ -219,7 +223,7 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
 }
 
 const where: Record<keyof typeof ITEM_INFO, string> = {
-  bier: 'Liegt in der Stadt herum, frisch gezapft an jedem Tresen.',
+  bier: 'An jedem Tresen, ab und zu auch als Freibier in der Stadt.',
   kurzer: 'Am Tresen.',
   fisch: 'An der Fischbude auf dem Markt.',
   gyros: 'Bei Zorbas.',
@@ -227,9 +231,9 @@ const where: Record<keyof typeof ITEM_INFO, string> = {
   mett: 'Im Festzelt und im Ratskeller.',
   pommes: 'An der Pommesbude auf dem Markt.',
   runde: 'Am Tresen im Festzelt und im Ratskeller.',
-  wasser: 'Steht zwischen den Bieren.',
-  cola: 'Steht zwischen den Bieren.',
-  fanta: 'Steht zwischen den Bieren.',
+  wasser: 'Am Tresen oder als Freigetränk.',
+  cola: 'Am Tresen oder als Freigetränk.',
+  fanta: 'Am Tresen oder als Freigetränk.',
   vape: 'Am Automaten in der Brasserie, auf dem Markt und im Festzelt.',
 };
 
@@ -258,11 +262,14 @@ interface Hud {
   clock: string;
   toasts: Game['toasts'];
   place: string;
+  kino: boolean;
   players: { name: string; beers: number; me: boolean }[];
   standings: Game['standings'];
   drinking: boolean;
   couple: { with: { id: string; name: string } | null; req: { id: string; name: string } | null; incoming: { id: string; name: string }[]; nearby: { id: string; name: string }[] };
-  booth: { b: Building; wait: number } | null;
+  stations: Station[];
+  shop: ReturnType<Game['shopNear']>;
+  taler: number;
 }
 
 const ZOOM_KEY = 'gildehausen.zoom';
@@ -284,9 +291,10 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
   const [zoom, setZoomState] = useState(zoomRef.current);
   const overviewRef = useRef(false);
   const [overview, setOverviewState] = useState(false);
-  const playingRef = useRef<Building | null>(null);
-  const [playing, setPlayingState] = useState<Building | null>(null);
-  const setPlaying = (b: Building | null) => {
+  const playingRef = useRef<Station | null>(null);
+  const [playing, setPlayingState] = useState<Station | null>(null);
+  const [film, setFilm] = useState(false);
+  const setPlaying = (b: Station | null) => {
     playingRef.current = b;
     setPlayingState(b);
   };
@@ -487,6 +495,10 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               <span>🍺</span>
               <b>{hud.beers}</b>
             </div>
+            <div class="pf-score pf-taler" title="Schickeria-Taler">
+              <span>🪙</span>
+              <b>{hud.taler}</b>
+            </div>
             <div class={`pf-clock ${hud.phase}`}>{hud.clock}</div>
             {net.code && <div class="pf-code">Code {net.code}</div>}
           </div>
@@ -543,34 +555,57 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
             </button>
           </div>
           {overview && <div class="pf-overview-hint">Übersicht · Tippen schließt</div>}
-          {hud.booth && !playing && (
+          {!playing && hud.stations.length > 0 && (
             <div class="pf-booth">
-              {hud.booth.wait ? (
+              {hud.stations.map((st) =>
+                st.wait ? (
+                  <span key={st.id}>
+                    {STATION_LABEL[st.game]}: wieder in {st.wait} s
+                  </span>
+                ) : (
+                  <button
+                    key={st.id}
+                    onClick={() => {
+                      marchRef.current.unlock();
+                      songRef.current.unlock();
+                      if (gameRef.current!.startStation(st)) setPlaying(st);
+                    }}
+                  >
+                    {STATION_LABEL[st.game]}
+                    {st.cost ? ` · ${st.cost} 🪙` : ''}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
+          {!playing && !hud.stations.length && hud.shop && (
+            <div class="pf-booth">
+              {hud.shop.why ? (
                 <span>
-                  {hud.booth.b.name}: wieder in {hud.booth.wait} s
+                  {ITEM_INFO[hud.shop.slot.kind].emoji} {ITEM_INFO[hud.shop.slot.kind].name} · {hud.shop.price} 🪙 · {hud.shop.why}
                 </span>
               ) : (
-                <button
-                  onClick={() => {
-                    marchRef.current.unlock();
-                    songRef.current.unlock();
-                    setPlaying(hud.booth!.b);
-                  }}
-                >
-                  {hud.booth.b.game === 'dosen' ? '🥫 Dosenwerfen' : '🎯 Schießbude'} spielen
+                <button onClick={() => gameRef.current!.buy(hud.shop!.slot)}>
+                  {ITEM_INFO[hud.shop.slot.kind].emoji} {ITEM_INFO[hud.shop.slot.kind].name} kaufen · {hud.shop.price} 🪙
                 </button>
               )}
             </div>
           )}
           {playing && (
             <MiniGame
-              game={playing.game!}
-              onDone={(won) => {
-                gameRef.current!.boothResult(playing, won);
+              game={playing.game}
+              onDone={(won, amount) => {
+                gameRef.current!.stationResult(playing, won, amount);
                 setPlaying(null);
               }}
             />
           )}
+          {hud.kino && !film && !playing && !hud.shop && (
+            <div class="pf-booth">
+              <button onClick={() => setFilm(true)}>🎬 Film ansehen</button>
+            </div>
+          )}
+          {film && hud.kino && <KinoFilm onClose={() => setFilm(false)} />}
           <CoupleBar c={hud.couple} game={gameRef.current!} online={net.online} />
           {net.online && Voice.available() && (
             <div class="pf-voice">
@@ -703,7 +738,7 @@ function makeHud(g: Game): Hud {
   const players = [g.self, ...g.bots, ...g.remoteActors()].map((a) => ({ name: a.name, beers: a.beers, me: a === g.self })).sort((a, b) => b.beers - a.beers);
   const name = (id: string | null) => (id ? { id, name: g.net.others.get(id)?.n ?? g.bots.find((b) => b.id === id)?.name ?? '?' } : null);
   const couple = { with: name(g.couple.with), req: name(g.couple.req), incoming: g.incomingCouple(), nearby: g.couple.with ? [] : g.nearbyForCouple() };
-  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, players, standings: g.standings, drinking: g.self.drinking > 0, couple, booth: g.boothNear() };
+  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, kino: g.self.map === 'kino', players, standings: g.standings, drinking: g.self.drinking > 0, couple, stations: g.stationsNear(), shop: g.shopNear(), taler: g.self.taler };
 }
 
 function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullable<Game['standings']>; isHost: boolean; onAgain: () => void; onClose: () => void }) {
@@ -738,3 +773,26 @@ function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullab
     </div>
   );
 }
+
+/** Film im Lili-Kino: YouTube oder eigene Videodatei, siehe kino-config.ts. */
+function KinoFilm({ onClose }: { onClose: () => void }) {
+  const f = filmSource();
+  return (
+    <div class="pf-mini" onClick={onClose}>
+      <div class="pf-film" onClick={(e) => e.stopPropagation()}>
+        {f?.kind === 'youtube' && <iframe src={f.src} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen title="Film im Lili-Kino" />}
+        {f?.kind === 'file' && <video src={f.src} controls autoPlay playsInline />}
+        {!f && <p>🎬 Der Film folgt bald.</p>}
+        <button onClick={onClose}>Schließen</button>
+      </div>
+    </div>
+  );
+}
+
+const STATION_LABEL: Record<Station['game'], string> = {
+  dosen: '🥫 Dosenwerfen',
+  schiessen: '🎯 Schießbude',
+  rad: '🎡 Glücksrad',
+  quiz: '❓ Quiz',
+  zapfen: '🍺 Job: Bier zapfen',
+};

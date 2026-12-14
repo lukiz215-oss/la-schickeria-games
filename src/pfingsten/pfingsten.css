@@ -140,7 +140,7 @@
 .pf-couple .btn.small { width: auto; padding: 8px 14px; }
 
 /* Jahrmarktsbuden */
-.pf-booth { position: absolute; left: 50%; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 124px); transform: translateX(-50%); }
+.pf-booth { position: absolute; left: 50%; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 124px); transform: translateX(-50%); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 92vw; }
 .pf-booth button { border: 0; border-radius: 999px; padding: 12px 20px; font-size: 16px; font-weight: 700; background: var(--gold); color: #1a1208; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); cursor: pointer; }
 .pf-booth span { display: block; background: rgba(0, 0, 0, 0.65); border-radius: 999px; padding: 8px 14px; font-size: 14px; }
 .pf-mini { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 30; padding: 12px; }
@@ -153,3 +153,14 @@
 .pf-mini-msg { margin: 0; text-align: center; font-size: 14px; min-height: 20px; }
 .pf-mini-msg.win { color: var(--gold); font-weight: 700; }
 .pf-mini-msg.lose { color: #ff8a8a; }
+.pf-film { width: min(96vw, 900px); background: #0b0b0f; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
+.pf-film iframe, .pf-film video { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; background: #000; }
+.pf-film p { color: #eee; text-align: center; padding: 40px 0; font-size: 18px; margin: 0; }
+.pf-film button { align-self: center; border: 0; border-radius: 999px; padding: 10px 22px; font-weight: 700; background: var(--gold); color: #1a1208; cursor: pointer; }
+.pf-taler { font-size: 18px; padding: 3px 12px 3px 8px; }
+.pf-taler b { font-size: 19px; }
+.pf-quiz { display: flex; flex-direction: column; gap: 8px; padding: 6px 4px; }
+.pf-quiz-q { font-size: 18px; font-weight: 700; margin: 4px 0 6px; text-align: center; }
+.pf-quiz button { border: 1px solid rgba(233, 196, 106, 0.45); background: rgba(255, 255, 255, 0.06); color: #fff; border-radius: 12px; padding: 12px; font-size: 16px; cursor: pointer; }
+.pf-quiz button.right { background: #2f7a34; border-color: #2f7a34; }
+.pf-quiz button.wrong { background: #a1282d; border-color: #a1282d; }
