@@ -446,8 +446,14 @@ function schiessen(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, pos: Pos
 /* Glücksrad an der V-Bank                                              */
 /* ------------------------------------------------------------------ */
 
-const RAD = [20, 30, 25, 40, 20, 35, 25, 30];
-const RAD_COLS = ['#c8102e', '#1d4f8f', '#e9c46a', '#2f7a34', '#c8102e', '#1d4f8f', '#e9c46a', '#2f7a34'];
+/** Felder des Glücksrads: Taler-Beträge und drei Nieten (negative Codes, siehe RAD_NIETE). */
+const RAD = [20, 30, -1, 25, 40, -3, 20, 35, -2, 25, 30];
+export const RAD_NIETE: Record<number, { label: string; text: string }> = {
+  [-1]: { label: '💧', text: 'Niete: ein Wasser auf ex' },
+  [-2]: { label: '🥤', text: 'Niete: eine Cola auf ex' },
+  [-3]: { label: '−2🍺', text: 'Niete: 2 Bier Abzug' },
+};
+const RAD_COLS = ['#c8102e', '#1d4f8f', '#3a3a42', '#e9c46a', '#2f7a34', '#3a3a42', '#c8102e', '#1d4f8f', '#3a3a42', '#e9c46a', '#2f7a34'];
 
 function rad(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, pos: Pos, _setLeft: (n: number) => void, setMsg: (s: string) => void, finish: Done) {
   const cx = W / 2;
@@ -480,7 +486,8 @@ function rad(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, pos: Pos, _set
       ctx.font = '800 22px -apple-system, system-ui, sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(RAD[i]), R - 14, 0);
+      ctx.font = RAD[i] < 0 ? '800 18px -apple-system, system-ui, sans-serif' : '800 22px -apple-system, system-ui, sans-serif';
+      ctx.fillText(RAD[i] < 0 ? RAD_NIETE[RAD[i]].label : String(RAD[i]), R - 12, 0);
       ctx.restore();
     }
     ctx.strokeStyle = '#e9c46a';
@@ -521,8 +528,8 @@ function rad(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, pos: Pos, _set
         over = true;
         vel = 0;
         const n = result();
-        setMsg(`${n} Taler!`);
-        finish(true, n);
+        setMsg(n < 0 ? RAD_NIETE[n].text : `${n} Taler!`);
+        finish(n > 0, n);
       }
     }
     draw();

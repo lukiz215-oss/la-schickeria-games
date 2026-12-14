@@ -671,7 +671,14 @@ export class Game {
     };
     switch (st.game) {
       case 'rad':
-        pay(amount, 'Glücksrad', '🎡');
+        if (amount > 0) pay(amount, 'Glücksrad', '🎡');
+        else if (amount === -3) {
+          if (this.counts()) a.beers = Math.max(0, a.beers - 2);
+          this.toast('Niete!', '2 Bier Abzug', '💸', true);
+        } else {
+          this.apply(a, amount === -1 ? 'wasser' : 'cola');
+          this.toast('Niete!', amount === -1 ? 'Ein Wasser auf ex, das füllt die Blase' : 'Eine Cola auf ex, das füllt die Blase', amount === -1 ? '💧' : '🥤', true);
+        }
         return;
       case 'quiz':
         if (won) pay(rnd(RULES.bankWin), 'Richtig!', '🧠');
