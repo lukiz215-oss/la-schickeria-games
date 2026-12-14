@@ -24,8 +24,8 @@ function insideNpcs(map: MapId, t: number): { kind: NpcKind; x: number; y: numbe
   const fr = Math.floor(t / 180) % 2 ? 1 : 2;
   switch (map) {
     case 'brasserie': {
-      const p = pace(10.5, 13.5, 0.6);
-      return [{ kind: 'wirt', x: p.v, y: 7.9, dir: p.d, frame: fr }];
+      const p = pace(9.5, 14.5, 0.6);
+      return [{ kind: 'wirt', x: p.v, y: 14.9, dir: p.d, frame: fr }];
     }
     case 'zorbas':
       return [{ kind: 'koch', x: 3.5, y: 2.75, dir: 0, frame: 0 }];
@@ -114,6 +114,8 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   const srcW = Math.min(st.width - srcX, v.W / k);
   const srcH = Math.min(st.height - srcY, v.H / k);
   if (srcW > 0 && srcH > 0) ctx.drawImage(st, srcX, srcY, srcW, srcH, Math.round(srcX * k - camX), Math.round(srcY * k - camY), srcW * k, srcH * k);
+
+  if (me.map === 'brasserie') brasserieDeko(ctx, sx, sy, tile);
 
   const now = g.now();
   const t = Date.now();
@@ -355,4 +357,55 @@ function drawInstrument(ctx: CanvasRenderingContext2D, instr: Instrument, x: num
       break;
     }
   }
+}
+
+/** Wandschmuck in der Brasserie: La-Schickeria-Logo und das rosa Trikot Nr. 15. */
+let logoImg: HTMLImageElement | null = null;
+function brasserieDeko(ctx: CanvasRenderingContext2D, sx: (x: number) => number, sy: (y: number) => number, tile: number) {
+  if (!logoImg) {
+    logoImg = new Image();
+    logoImg.src = `${import.meta.env.BASE_URL}brasserie-logo.png`;
+  }
+  const u = tile / 32;
+  // Logo im goldenen Rahmen über dem linken Podest
+  const lx = sx(1.9), ly = sy(6) + 3 * u, lw = 2 * tile, lh = lw * 0.7;
+  ctx.fillStyle = '#c9a23a';
+  ctx.fillRect(lx - 3 * u, ly - 3 * u, lw + 6 * u, lh + 6 * u);
+  ctx.fillStyle = '#111';
+  ctx.fillRect(lx, ly, lw, lh);
+  if (logoImg.complete && logoImg.naturalWidth) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(logoImg, lx, ly, lw, lh);
+    ctx.imageSmoothingEnabled = false;
+  }
+  // Rosa Trikot im Rahmen (Rückseite mit der 15), links vom Klo-Flur
+  const jx = sx(6.1), jy = sy(6) + 2 * u, jw = 2.6 * tile, jh = 1.7 * tile;
+  ctx.fillStyle = '#3a2416';
+  ctx.fillRect(jx - 3 * u, jy - 3 * u, jw + 6 * u, jh + 6 * u);
+  ctx.fillStyle = '#f4efe6';
+  ctx.fillRect(jx, jy, jw, jh);
+  const cx = jx + jw / 2, top = jy + 6 * u, bw = jw * 0.42;
+  ctx.fillStyle = '#f4b6bb';
+  ctx.beginPath();
+  ctx.moveTo(cx - bw / 2, top);
+  ctx.lineTo(cx - bw / 2 - 16 * u, top + 6 * u);
+  ctx.lineTo(cx - bw / 2 - 12 * u, top + 18 * u);
+  ctx.lineTo(cx - bw / 2, top + 14 * u);
+  ctx.lineTo(cx - bw / 2, jy + jh - 4 * u);
+  ctx.lineTo(cx + bw / 2, jy + jh - 4 * u);
+  ctx.lineTo(cx + bw / 2, top + 14 * u);
+  ctx.lineTo(cx + bw / 2 + 12 * u, top + 18 * u);
+  ctx.lineTo(cx + bw / 2 + 16 * u, top + 6 * u);
+  ctx.lineTo(cx + bw / 2, top);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#e99aa1';
+  for (let k = 1; k < 5; k++) ctx.fillRect(cx - bw / 2, top + k * 8 * u, bw, 1.5 * u);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `800 ${Math.round(5 * u)}px -apple-system, system-ui, sans-serif`;
+  ctx.fillText('LA SCHICKERIA', cx, top + 9 * u);
+  ctx.font = `900 ${Math.round(20 * u)}px -apple-system, system-ui, sans-serif`;
+  ctx.fillText('15', cx, top + 30 * u);
 }
