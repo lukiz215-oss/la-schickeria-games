@@ -1301,6 +1301,19 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
       R(ctx, X, Y + 28, 32, 4, '#2a2e34');
       break;
     }
+    case 'A': {
+      // Glascontainer der Wurfecke: grüne Tonne mit Einwurfloch, Scherben davor
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(X + 16, Y + 27, 14, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      R(ctx, X + 3, Y + 6, 26, 21, '#2f6b3a');
+      R(ctx, X + 3, Y + 6, 26, 3, '#4c9a58');
+      R(ctx, X + 9, Y + 10, 14, 5, '#10251a');
+      R(ctx, X + 5, Y + 19, 22, 2, '#245530');
+      for (let k = 0; k < 4; k++) R(ctx, X + 4 + hash(x, k, 71) * 22, Y + 28 + hash(k, y, 72) * 3, 2, 1, k % 2 ? '#bfe6c9' : '#e8f4ff');
+      break;
+    }
     case 'o': {
       // Stehtisch mit weißer Husse
       ctx.fillStyle = 'rgba(0,0,0,0.22)';

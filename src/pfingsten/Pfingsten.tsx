@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS, SPR_H, SPR_W } from './art';
-import { Game, ITEM_INFO, PRICES, RULES, type Station } from './engine';
+import { type Drink, Game, ITEM_INFO, MENUS, PRICES, RULES, type Station } from './engine';
 import { DEFAULT_STADT, MAPS, NIETEN, setStadt } from './map';
 import { isCustomMapActive, loadCustomMap, setCustomMapActive } from './custom-map';
 import { FireNet, LocalNet, type Net } from './net';
@@ -222,6 +222,12 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
         </p>
         <p>
           <b>💃 Tanzen</b> Vor der Bühne im Festzelt kannst du mittanzen. Alle anderen sehen dich tanzen.
+        </p>
+        <p>
+          <b>🍸 Cocktail- und Weinbar</b> Im Festzelt bestellst du oben an der Cocktailbar und unten links an der Weinbar von der Karte. Der Long Island (ohne Cola) haut sofort für 20 Sekunden voll rein.
+        </p>
+        <p>
+          <b>🍾 Wurfecke</b> Neben der Weinbar wirfst du leere Gläser und Flaschen in den Altglascontainer. 3 Taler Einsatz, bei 3 von 5 Treffern gibt es 5 bis 10 Taler.
         </p>
         <p>
           <b>🎙️ Gesprächsraum</b> Im Nebenraum der Brasserie hören sich beim Video-Chat alle, die drin sind, egal wie weit weg.
@@ -640,7 +646,10 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               )}
             </div>
           )}
-          {playing && (
+          {playing && (playing.game === 'cocktail' || playing.game === 'wein') && (
+            <DrinkMenu menu={playing.game} taler={hud.taler} onOrder={(d) => gameRef.current!.order(d)} onClose={() => setPlaying(null)} />
+          )}
+          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && (
             <MiniGame
               game={playing.game}
               onDone={(won, amount) => {
@@ -846,4 +855,48 @@ const STATION_LABEL: Record<Station['game'], string> = {
   zapfen: '🍺 Job: Bier zapfen',
   spuelen: '🫧 Job: Gläser spülen',
   fischjob: '🐟 Job: Fischbrötchen verkaufen',
+  werfen: '🍾 Wurfecke',
+  cocktail: '🍸 Cocktails bestellen',
+  wein: '🍷 Wein bestellen',
 };
+
+/** Getränkekarte der Cocktail- oder Weinbar. */
+function DrinkMenu({ menu, taler, onOrder, onClose }: { menu: 'cocktail' | 'wein'; taler: number; onOrder: (d: Drink) => string; onClose: () => void }) {
+  const [msg, setMsg] = useState('');
+  const m = MENUS[menu];
+  return (
+    <div class="pf-mini" onClick={onClose}>
+      <div class={`pf-menu ${menu}`} onClick={(e) => e.stopPropagation()}>
+        <header>
+          <b>{m.title}</b>
+          <span>{taler} 🪙</span>
+        </header>
+        <ul>
+          {m.drinks.map((d) => (
+            <li key={d.id}>
+              <button
+                disabled={taler < d.price}
+                onClick={() => {
+                  const why = onOrder(d);
+                  if (why) setMsg(why);
+                  else onClose();
+                }}
+              >
+                <span class="pf-menu-emoji">{d.emoji}</span>
+                <span class="pf-menu-name">
+                  <b>{d.name}</b>
+                  <small>{d.text}</small>
+                </span>
+                <span class="pf-menu-price">{d.price} 🪙</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {msg && <p class="pf-menu-msg">{msg}</p>}
+        <button class="pf-menu-close" onClick={onClose}>
+          Schließen
+        </button>
+      </div>
+    </div>
+  );
+}

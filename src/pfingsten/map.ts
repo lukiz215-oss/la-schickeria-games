@@ -491,12 +491,12 @@ const ZELT = [
   '#__B..........BBBB..........B__#',
   '#__B........V......V........B__#',
   '#...........................B_k#',
-  '#.....o................o....B__#',
-  '#........o.....................#',
-  '#.........................o....#',
-  '#......o.VQQQQQQQQQQQQV........#',
+  '#__B..o................o....B__#',
+  '#__B.....o.....................#',
+  '#__B......................o....#',
+  '#__B...o.VQQQQQQQQQQQQV........#',
   '#.........QQQQQQQQQQQQ...o.....#',
-  '#.........QQQQQQQQQQQQ.........#',
+  '#.....AA..QQQQQQQQQQQQ.........#',
   '#.EEE.....QQSSSSSSSSQQ.........#',
   '################################',
 ];
@@ -600,7 +600,6 @@ function buildSlots(d: StadtData): Slot[] {
   s.push(slot('ratskeller', 0, 12, 6, 'runde', 120000));
 
   // Festzelt: Theke oben, links, rechts und Insel in der Mitte
-  [12, 14, 16, 18, 20].forEach((x, i) => s.push(slot('zelt', i, x, 3, 'bier', 10000)));
   [7, 9, 11].forEach((y, i) => s.push(slot('zelt', 5 + i, 28, y, 'bier', 12000)));
   [7, 10].forEach((y, i) => s.push(slot('zelt', 8 + i, 3, y, 'bier', 12000)));
   s.push(slot('zelt', 10, 15, 10, 'bier', 12000));
@@ -609,7 +608,6 @@ function buildSlots(d: StadtData): Slot[] {
   s.push(slot('zelt', 0, 17, 9, 'runde', 90000));
   s.push(slot('zelt', 0, 9, 14, 'mett', 60000));
   s.push(slot('zelt', 0, 28, 13, 'cola', 15000));
-  s.push(slot('zelt', 0, 13, 3, 'wasser', 15000));
   s.push(slot('zelt', 0, 3, 11, 'fanta', 15000));
 
   // Eigene Innenräume

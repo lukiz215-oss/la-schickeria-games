@@ -52,7 +52,7 @@ export const RULES = {
 /** Preise in Schickeria-Talern */
 export const PRICES: Record<ItemKind, number> = { bier: 4, kurzer: 5, wasser: 2, cola: 2, fanta: 2, alster: 3, fisch: 5, gyros: 8, pommes: 4, mett: 4, charly: 15, runde: 20, vape: 8 };
 
-export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen' | 'spuelen' | 'fischjob';
+export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen' | 'spuelen' | 'fischjob' | 'werfen' | 'cocktail' | 'wein';
 export interface Station {
   id: string;
   game: StationGame;
@@ -62,6 +62,48 @@ export interface Station {
   wait: number;
 }
 /** Mini-Jobs: hier verdient man Taler. Werden auf der Karte und in der Übersicht markiert. */
+/** Weitere Stellen in Innenräumen: Cocktailbar, Weinbar, Wurfecke im Festzelt. */
+export const SPOTS: { id: string; game: StationGame; name: string; map: MapId; x: number; y: number; cost: number }[] = [
+  { id: 'cocktail', game: 'cocktail', name: '🍸 Cocktailbar', map: 'zelt', x: 15.5, y: 4.5, cost: 0 },
+  { id: 'wein', game: 'wein', name: '🍷 Weinbar', map: 'zelt', x: 4.5, y: 14.5, cost: 0 },
+  { id: 'werfen', game: 'werfen', name: '🍾 Wurfecke', map: 'zelt', x: 7, y: 17.4, cost: 3 },
+];
+
+/** Getränkekarten für Cocktail- und Weinbar. */
+export interface Drink {
+  id: string;
+  name: string;
+  emoji: string;
+  price: number;
+  text: string;
+  /** zählt wie ein Bier (sonst alkoholfrei) */
+  counts: boolean;
+  fx?: { pegel?: number; fisch?: number };
+}
+export const MENUS: Record<'cocktail' | 'wein', { title: string; drinks: Drink[] }> = {
+  cocktail: {
+    title: 'Cocktailkarte',
+    drinks: [
+      { id: 'longisland', name: 'Long Island (ohne Cola)', emoji: '🥃', price: 10, text: 'Zählt wie ein Bier. Sofort 20 Sekunden voller Pegel', counts: true, fx: { pegel: 20000 } },
+      { id: 'mojito', name: 'Mojito', emoji: '🌿', price: 7, text: 'Zählt wie ein Bier. Danach 20 Sekunden schneller', counts: true, fx: { fisch: 20000 } },
+      { id: 'caipi', name: 'Caipirinha', emoji: '🍋', price: 7, text: 'Zählt wie ein Bier', counts: true },
+      { id: 'sotb', name: 'Sex on the Beach', emoji: '🍑', price: 7, text: 'Zählt wie ein Bier', counts: true },
+      { id: 'aperol', name: 'Aperol Spritz', emoji: '🍊', price: 6, text: 'Zählt wie ein Bier', counts: true },
+      { id: 'virgin', name: 'Virgin Colada', emoji: '🥥', price: 3, text: 'Alkoholfrei, füllt nur die Blase', counts: false },
+    ],
+  },
+  wein: {
+    title: 'Weinkarte',
+    drinks: [
+      { id: 'weiss', name: 'Weißwein', emoji: '🥂', price: 5, text: 'Zählt wie ein Bier', counts: true },
+      { id: 'rot', name: 'Rotwein', emoji: '🍷', price: 5, text: 'Zählt wie ein Bier', counts: true },
+      { id: 'rose', name: 'Rosé', emoji: '🌸', price: 5, text: 'Zählt wie ein Bier', counts: true },
+      { id: 'schorle', name: 'Weinschorle', emoji: '💦', price: 4, text: 'Zählt wie ein Bier', counts: true },
+      { id: 'traube', name: 'Traubensaft', emoji: '🍇', price: 2, text: 'Alkoholfrei, füllt nur die Blase', counts: false },
+    ],
+  },
+};
+
 /** Tanzfläche vor der Bühne im Festzelt (Kacheln). */
 export const DANCE_FLOOR = { x0: 9, y0: 12.5, x1: 23, y1: 16 };
 
@@ -109,7 +151,7 @@ export interface Actor {
   bladder: number;
   /** Schickeria-Taler */
   taler: number;
-  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose' | 'vape' | 'dance', number>>; // läuft ab um (Zeit)
+  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose' | 'vape' | 'dance' | 'pegel', number>>; // läuft ab um (Zeit)
   peeUntil: number;
   caughtUntil: number;
   doorCooldown: number;
@@ -651,6 +693,8 @@ export class Game {
     if (a.peeUntil > this.now()) return [];
     const job = JOBS.find((j) => j.map === a.map && Math.hypot(a.x - j.x, a.y - j.y) <= 1.4);
     if (job) return [{ id: job.id, game: job.game, name: job.name, cost: 0, wait: this.wait(job.id) }];
+    const spot = SPOTS.find((j) => j.map === a.map && Math.hypot(a.x - j.x, a.y - j.y) <= 1.4);
+    if (spot) return [{ id: spot.id, game: spot.game, name: spot.name, cost: spot.cost, wait: this.wait(spot.id) }];
     if (a.map !== 'stadt') return [];
     for (const b of BUILDINGS) {
       if (!b.game || !b.door) continue;
@@ -713,11 +757,13 @@ export class Game {
       }
       default:
         if (!won) {
-          this.toast(st.game === 'dosen' ? 'Nicht alle Dosen gefallen' : 'Daneben', 'In 45 Sekunden nochmal', '😅');
+          this.toast(st.game === 'dosen' ? 'Nicht alle Dosen gefallen' : st.game === 'werfen' ? 'Zu wenig im Container' : 'Daneben', 'In 45 Sekunden nochmal', '😅');
           return;
         }
         a.taler += rnd(RULES.boothWin);
-        if (st.game === 'dosen') {
+        if (st.game === 'werfen') {
+          this.toast('Scheppert schön!', 'Gewinn in Talern', '🍾');
+        } else if (st.game === 'dosen') {
           if (this.counts()) a.beers += RULES.kurzer;
           this.toast('Alle Dosen weg!', `Gewinn in Talern und ein Kurzer aufs Haus: +${RULES.kurzer} Bier`, '🥃');
         } else {
@@ -839,6 +885,23 @@ export class Game {
     this.giveRound(this.self, true, true);
   }
 
+  /** An der Cocktail- oder Weinbar bestellen. Gibt einen Grund zurück, wenn es nicht geht. */
+  order(d: Drink): string {
+    const a = this.self;
+    const now = this.now();
+    if (a.drinking > 0) return 'Erst austrinken';
+    if (a.bladder >= RULES.bladder) return 'Blase voll: erst aufs Klo';
+    if (a.taler < d.price) return 'Zu wenig Taler';
+    a.taler -= d.price;
+    a.drinkTotal = RULES.drinkMs;
+    a.drinking = a.drinkTotal;
+    a.niete = !d.counts;
+    if (d.fx?.pegel) a.fx.pegel = now + d.fx.pegel;
+    if (d.fx?.fisch) a.fx.fisch = now + RULES.drinkMs + d.fx.fisch;
+    this.toast(d.name, d.text, d.emoji);
+    return '';
+  }
+
   /** Tanzfläche vor der Bühne im Festzelt */
   onDanceFloor(a: Actor = this.self) {
     return a.map === 'zelt' && a.x >= DANCE_FLOOR.x0 && a.x < DANCE_FLOOR.x1 && a.y >= DANCE_FLOOR.y0 && a.y < DANCE_FLOOR.y1;
@@ -852,6 +915,7 @@ export class Game {
 
   /** Pegel: ab ein paar Bieren schwankt die Steuerung, mit jedem Bier etwas mehr. */
   pegelLevel() {
+    if (this.self.fx.pegel && this.self.fx.pegel > this.now()) return RULES.pegelMax;
     return Math.min(RULES.pegelMax, Math.max(0, this.self.beers - RULES.pegelFrom + 1) * RULES.pegelStep);
   }
   private pegel(input: { x: number; y: number }, now: number) {

@@ -170,3 +170,19 @@
 .pf-zoom .pf-runde { position: relative; }
 .pf-zoom .pf-runde.dim { opacity: 0.45; }
 .pf-zoom .pf-runde small { position: absolute; right: -4px; bottom: -4px; background: var(--gold); color: #1a1208; border-radius: 999px; font-size: 10px; font-weight: 800; padding: 1px 5px; }
+
+/* Getränkekarte (Cocktail- und Weinbar) */
+.pf-menu { width: min(92vw, 420px); max-height: 86vh; overflow: auto; background: #14110c; border: 1px solid rgba(233, 196, 106, 0.5); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
+.pf-menu.cocktail { background: linear-gradient(160deg, #1d0f24, #0f1a24); border-color: rgba(255, 120, 200, 0.5); }
+.pf-menu.wein { background: linear-gradient(160deg, #2a0f14, #1a1210); }
+.pf-menu header { display: flex; justify-content: space-between; align-items: baseline; }
+.pf-menu header b { font-size: 20px; font-family: Georgia, serif; font-style: italic; color: var(--gold); }
+.pf-menu ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pf-menu li button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; background: rgba(255, 255, 255, 0.06); border: 0; border-radius: 12px; padding: 10px; color: #fff; cursor: pointer; }
+.pf-menu li button:disabled { opacity: 0.4; }
+.pf-menu-emoji { font-size: 26px; }
+.pf-menu-name { flex: 1; display: flex; flex-direction: column; }
+.pf-menu-name small { color: rgba(255, 255, 255, 0.65); font-size: 12px; }
+.pf-menu-price { font-weight: 800; color: var(--gold); white-space: nowrap; }
+.pf-menu-msg { margin: 0; text-align: center; color: var(--minus); }
+.pf-menu-close { align-self: center; border: 0; border-radius: 999px; padding: 10px 22px; font-weight: 700; background: var(--gold); color: #1a1208; cursor: pointer; }

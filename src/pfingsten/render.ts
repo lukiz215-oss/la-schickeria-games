@@ -1,7 +1,7 @@
 /** Zeichnet die Welt auf das Canvas: Karte, Gegenstände, Figuren, Namen. */
 import { type Instrument, paradeAt } from './parade';
 import { avatarSprite, itemSprite, type Look, npcSprite, type NpcKind, paintMap, SPR_DENSITY, SPR_FOOT, SPR_H, SPR_W } from './art';
-import { type Actor, type Game, JOBS, RULES } from './engine';
+import { type Actor, type Game, JOBS, RULES, SPOTS } from './engine';
 import { TALK_ROOMS } from './voice';
 import { BUILDINGS, DOORS, hash, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from './map';
 
@@ -117,6 +117,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   if (srcW > 0 && srcH > 0) ctx.drawImage(st, srcX, srcY, srcW, srcH, Math.round(srcX * k - camX), Math.round(srcY * k - camY), srcW * k, srcH * k);
 
   if (me.map === 'brasserie') brasserieDeko(ctx, sx, sy, tile);
+  if (me.map === 'zelt') zeltBars(ctx, sx, sy, tile);
   // Job-Plätze: goldener Leuchtring am Boden
   for (const j of JOBS) {
     if (j.map !== me.map) continue;
@@ -282,6 +283,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
       tag(job ? `💼 ${b.name}` : b.name, X, Y, b.door ? 'rgba(20,16,10,0.82)' : 'rgba(20,16,10,0.55)', b.door ? '#f6dfa0' : '#ddd');
     }
   else for (const w of map.wc) tag('WC', sx(w.x), sy(w.y) - 0.2 * tile, 'rgba(20,16,10,0.75)', '#9fd3ff');
+  for (const sp of SPOTS) if (sp.map === me.map) tag(sp.name, sx(sp.x), sy(sp.y) - 1.3 * tile, 'rgba(20,16,10,0.85)', '#f6dfa0');
   for (const tr of TALK_ROOMS) if (tr.map === me.map) tag(`🎙️ Gesprächsraum: alle hier hören sich`, sx((tr.x0 + tr.x1) / 2), sy(tr.y0) + 0.35 * tile, 'rgba(20,40,60,0.8)', '#bfe4ff');
   for (const j of JOBS) {
     if (j.map !== me.map) continue;
@@ -585,4 +587,50 @@ function drawPuke(ctx: CanvasRenderingContext2D, X: number, Y: number, ps: numbe
       ctx.fill();
     }
   }
+}
+
+/** Festzelt: Weinflaschen auf der Weinbar, bunte Cocktails auf der Bar oben. */
+function zeltBars(ctx: CanvasRenderingContext2D, sx: (x: number) => number, sy: (y: number) => number, tile: number) {
+  const p = tile / 32;
+  const R = (x: number, y: number, w: number, h: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(x, y, w * p, h * p);
+  };
+  // Weinbar (linke Theke unten)
+  for (let y = 13; y <= 16; y++) {
+    const X = sx(3);
+    const Y = sy(y);
+    const col = ['#5a0f1e', '#c9d36a', '#e89aa8', '#5a0f1e'][y - 13];
+    R(X + 6 * p, Y + 4 * p, 6, 16, col);
+    R(X + 8 * p, Y - 2 * p, 2, 7, col);
+    R(X + 6 * p, Y + 10 * p, 6, 5, '#f1e6c8');
+    R(X + 18 * p, Y + 14 * p, 7, 5, 'rgba(240,240,255,0.8)');
+    R(X + 21 * p, Y + 19 * p, 1, 5, 'rgba(240,240,255,0.8)');
+    R(X + 18 * p, Y + 15 * p, 7, 3, col);
+  }
+  // Schild über der Weinbar
+  ctx.fillStyle = '#4a0f1a';
+  ctx.fillRect(sx(1.1), sy(12.15), 2.8 * tile, 0.55 * tile);
+  ctx.fillStyle = '#f6dfa0';
+  ctx.font = `700 ${Math.round(tile * 0.32)}px Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Weinbar', sx(2.5), sy(12.43));
+  // Cocktailbar (Theke oben)
+  const cols = ['#ff5fa2', '#7fe0ff', '#ffd23f', '#9bff7a', '#ff8c42'];
+  for (let x = 11; x <= 20; x++) {
+    const X = sx(x);
+    const Y = sy(3);
+    const c = cols[x % cols.length];
+    R(X + 10 * p, Y + 6 * p, 10, 8, c);
+    R(X + 10 * p, Y + 5 * p, 10, 2, 'rgba(255,255,255,0.7)');
+    R(X + 14 * p, Y + 14 * p, 2, 5, 'rgba(255,255,255,0.7)');
+    R(X + 11 * p, Y + 19 * p, 8, 2, 'rgba(255,255,255,0.7)');
+    R(X + 18 * p, Y + 1 * p, 2, 7, '#3fbf5f');
+  }
+  ctx.fillStyle = '#2a0f30';
+  ctx.fillRect(sx(13.2), sy(1.55), 5.6 * tile, 0.55 * tile);
+  ctx.fillStyle = '#ff9be0';
+  ctx.font = `700 ${Math.round(tile * 0.34)}px Georgia, serif`;
+  ctx.fillText('Cocktailbar', sx(16), sy(1.83));
 }
