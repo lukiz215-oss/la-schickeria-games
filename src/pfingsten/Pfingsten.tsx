@@ -209,10 +209,10 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
           </p>
         ))}
         <p>
-          <b>💧🥤🍊 Nieten</b> Wasser, Cola und Fanta stehen auch mal als Freigetränk herum oder am Tresen. Austrinken kostet Zeit und füllt die Blase, zählt aber nicht.
+          <b>💧🥤🍊🍋 Nieten</b> Wasser, Cola und Fanta gibt es am Tresen oder als Freigetränk. Draußen steht außerdem Alster herum, das fast wie Bier aussieht. Austrinken kostet Zeit und füllt die Blase, zählt aber nicht.
         </p>
         <p>
-          <b>🚻 Pinkelpause</b> Nach {RULES.bladder} Bier ist die Blase voll. Erst nach dem Klo (Dixi am Gildeplatz oder WC drinnen) gibt es wieder Bier.
+          <b>🚻 Pinkelpause</b> Nach {RULES.bladder} Getränken ist die Blase voll. Am Klo kannst du auch vorher schon per Knopf gehen. Mit voller Blase gibt es erst nach dem Klo (Dixi am Gildeplatz oder WC drinnen) wieder Bier.
         </p>
         <p>
           <b>🚨 Ordnungsamt</b> Die Streife dreht ihre Runde durch die Stadt. Wer ihr in die Arme läuft, verliert ein Bier.
@@ -232,6 +232,7 @@ const where: Record<keyof typeof ITEM_INFO, string> = {
   pommes: 'An der Pommesbude auf dem Markt.',
   runde: 'Am Tresen im Festzelt und im Ratskeller.',
   wasser: 'Am Tresen oder als Freigetränk.',
+  alster: 'Steht draußen in der Stadt herum.',
   cola: 'Am Tresen oder als Freigetränk.',
   fanta: 'Am Tresen oder als Freigetränk.',
   vape: 'Am Automaten in der Brasserie, auf dem Markt und im Festzelt.',
@@ -270,6 +271,7 @@ interface Hud {
   stations: Station[];
   shop: ReturnType<Game['shopNear']>;
   taler: number;
+  canPee: boolean;
 }
 
 const ZOOM_KEY = 'gildehausen.zoom';
@@ -578,7 +580,12 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               )}
             </div>
           )}
-          {!playing && !hud.stations.length && hud.shop && (
+          {!playing && hud.canPee && (
+            <div class="pf-booth">
+              <button onClick={() => gameRef.current!.pee()}>🚻 Aufs Klo</button>
+            </div>
+          )}
+          {!playing && !hud.canPee && !hud.stations.length && hud.shop && (
             <div class="pf-booth">
               {hud.shop.why ? (
                 <span>
@@ -738,7 +745,7 @@ function makeHud(g: Game): Hud {
   const players = [g.self, ...g.bots, ...g.remoteActors()].map((a) => ({ name: a.name, beers: a.beers, me: a === g.self })).sort((a, b) => b.beers - a.beers);
   const name = (id: string | null) => (id ? { id, name: g.net.others.get(id)?.n ?? g.bots.find((b) => b.id === id)?.name ?? '?' } : null);
   const couple = { with: name(g.couple.with), req: name(g.couple.req), incoming: g.incomingCouple(), nearby: g.couple.with ? [] : g.nearbyForCouple() };
-  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, kino: g.self.map === 'kino', players, standings: g.standings, drinking: g.self.drinking > 0, couple, stations: g.stationsNear(), shop: g.shopNear(), taler: g.self.taler };
+  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, kino: g.self.map === 'kino', players, standings: g.standings, drinking: g.self.drinking > 0, couple, stations: g.stationsNear(), shop: g.shopNear(), taler: g.self.taler, canPee: g.canPee() };
 }
 
 function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullable<Game['standings']>; isHost: boolean; onAgain: () => void; onClose: () => void }) {

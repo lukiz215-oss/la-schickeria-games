@@ -80,7 +80,7 @@
     {"id":"neuesrathaus","name":"Stadthaus","style":"neuesrathaus","x":18,"y":51,"w":9,"h":6},
     {"id":"pommesbude","name":"Pommesbude","style":"pommesbude","x":15,"y":35,"w":3,"h":2},
     {"id":"buehne","name":"Bühne","style":"buehne","x":27,"y":31,"w":3,"h":4},
-    {"id":"bank","name":"V-Bank","style":"bank","x":3,"y":6,"w":7,"h":5,"door":{"x":6,"y":10},"game":"bank"}
+    {"id":"bank","name":"V-Bank","style":"bank","x":3,"y":10,"w":5,"h":7,"door":{"x":7,"y":13},"game":"bank"}
   ],
   "items": [
     {"x":13,"y":40,"kind":"bier"},
@@ -117,7 +117,14 @@
     {"x":21,"y":35,"kind":"cola"},
     {"x":16,"y":31,"kind":"fisch"},
     {"x":16,"y":37,"kind":"pommes"},
-    {"x":28,"y":38,"kind":"vape"}
+    {"x":28,"y":38,"kind":"vape"},
+    {"x":23,"y":24,"kind":"alster"},
+    {"x":50,"y":14,"kind":"alster"},
+    {"x":25,"y":58,"kind":"alster"},
+    {"x":35,"y":13,"kind":"alster"},
+    {"x":28,"y":42,"kind":"alster"},
+    {"x":10,"y":26,"kind":"alster"},
+    {"x":19,"y":49,"kind":"alster"}
   ],
   "patrol": [[12,13],[66,13],[31,13],[31,41],[80,41],[80,58],[58,58],[58,41],[31,41],[31,45],[54,45],[31,45],[31,41],[12,41]],
   "parade": [[12,13],[12,22],[25,22],[25,44],[56,44],[56,43],[62,43]]

@@ -4,7 +4,7 @@
  *  - eine eigene Videodatei in public/kino/ (z. B. 'kino/film.mp4')
  * Leer = Leinwand zeigt „Film folgt“.
  */
-export const KINO_FILM = '';
+export const KINO_FILM = 'https://youtu.be/FJdbzIfYW1o';
 
 export type FilmSource = { kind: 'youtube'; src: string } | { kind: 'file'; src: string } | null;
 

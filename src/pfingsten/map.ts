@@ -13,10 +13,10 @@ export type MapId = string;
 export type BaseInterior = 'brasserie' | 'zorbas' | 'ratskeller' | 'saal' | 'zelt' | 'kino';
 export const BASE_INTERIORS: BaseInterior[] = ['brasserie', 'zorbas', 'ratskeller', 'saal', 'zelt', 'kino'];
 
-export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'pommes' | 'runde' | 'wasser' | 'cola' | 'fanta' | 'vape';
+export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'pommes' | 'runde' | 'wasser' | 'cola' | 'fanta' | 'alster' | 'vape';
 
 /** Nieten sehen aus wie ein Getränk, kosten Zeit und zählen nicht. */
-export const NIETEN: ItemKind[] = ['wasser', 'cola', 'fanta'];
+export const NIETEN: ItemKind[] = ['wasser', 'cola', 'fanta', 'alster'];
 
 export interface Slot {
   id: string;
@@ -210,6 +210,7 @@ export function checkInterior(ci: CustomInterior): string | null {
 export const ITEM_RESPAWN: Record<ItemKind, number> = {
   bier: 30000,
   wasser: 30000,
+  alster: 30000,
   cola: 30000,
   fanta: 30000,
   kurzer: 45000,

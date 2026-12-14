@@ -684,6 +684,32 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
     }
     case 'bank': {
       // V-Bank: heller Klinkerbau, Glasfront, blaues Schild
+      if (b.door && b.door.x === b.x + b.w - 1) {
+        // Eingang nach Osten: Fassade als Streifen rechts
+        const FW = 24;
+        const fx = X + W - FW;
+        roof(0, H, '#5a5f66');
+        R(ctx, X + 4, Y + H / 2 - 1, W - FW - 8, 2, '#73787f');
+        R(ctx, fx, Y, FW, H, '#d8cbb3');
+        for (let k = 0; k < FW; k += 4) R(ctx, fx + k, Y, 1, H, '#c4b69c');
+        R(ctx, fx + FW - 10, Y + 4, 8, H - 8, '#1d3f8f');
+        ctx.save();
+        ctx.translate(fx + FW - 6, Y + H / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 7px -apple-system, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('V-BANK', 0, 0.5);
+        ctx.restore();
+        R(ctx, fx + FW - 9, Y + 6, 6, 10, '#f08a24');
+        const dy = (b.door.y - b.y) * 16;
+        for (let k = Y + 6; k < Y + H - 6; k += 14) if (Math.abs(k - (Y + dy)) > 14) R(ctx, fx + 3, k, 9, 10, '#9ec9e6');
+        R(ctx, fx + 1, Y + dy + 1, 13, 14, '#6c8aa8');
+        R(ctx, fx + 2, Y + dy + 2, 12, 12, '#b9dcf2');
+        R(ctx, fx + 2, Y + dy + 8, 12, 1, '#6c8aa8');
+        break;
+      }
       roof(0, H - 26, '#5a5f66');
       const fy = Y + H - 26;
       R(ctx, X, fy, W, 26, '#d8cbb3');
@@ -1891,8 +1917,10 @@ function drawItem(kind: ItemKind): HTMLCanvasElement {
   const P = (x: number, y: number, w: number, h: number, col: string) => R(ctx, x, y, w, h, col);
   switch (kind) {
     case 'bier':
-      P(4, 4, 7, 10, '#f2b632');
-      P(5, 5, 2, 8, '#ffd76a');
+    case 'alster':
+      // Alster sieht fast aus wie Bier, nur heller
+      P(4, 4, 7, 10, kind === 'alster' ? '#f4d46a' : '#f2b632');
+      P(5, 5, 2, 8, kind === 'alster' ? '#fff0a8' : '#ffd76a');
       P(4, 2, 7, 3, '#fffaf0');
       P(3, 3, 2, 2, '#fffaf0');
       P(11, 6, 2, 1, '#e0e0e0');
