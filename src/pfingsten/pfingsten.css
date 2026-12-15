@@ -243,3 +243,10 @@
 .pf-points em.minus { color: #ff6b6b; }
 .pf-board small { margin-left: 6px; opacity: 0.75; font-size: 11px; }
 .pf-gilde-king { margin: 0; color: var(--gold); }
+
+/* Glockenspiel */
+.pf-glocken { width: min(96vw, 620px); background: #1a1210; border-radius: 16px; padding: 8px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
+.pf-glocken canvas { display: block; border-radius: 10px; }
+.pf-glocken p { margin: 0; text-align: center; color: var(--gold); font-weight: 700; }
+.pf-glocken-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.pf-glocken-btns button:first-child { border: 0; border-radius: 999px; padding: 10px 18px; background: rgba(255, 255, 255, 0.12); color: #fff; font-weight: 700; cursor: pointer; }

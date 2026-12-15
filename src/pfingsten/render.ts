@@ -117,6 +117,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   if (srcW > 0 && srcH > 0) ctx.drawImage(st, srcX, srcY, srcW, srcH, Math.round(srcX * k - camX), Math.round(srcY * k - camY), srcW * k, srcH * k);
 
   if (me.map === 'brasserie') brasserieDeko(ctx, sx, sy, tile);
+  if (outside) glockenspielKlein(ctx, sx(23.3), sy(51.05), tile / 16, Date.now());
   if (me.map === 'zelt') zeltBars(ctx, sx, sy, tile);
   // Job-Plätze: goldener Leuchtring am Boden
   for (const j of JOBS) {
@@ -747,4 +748,30 @@ function drawBoxautomat(ctx: CanvasRenderingContext2D, X: number, Y: number, p: 
   ctx.arc(X + 8 * p, Y + (-16.2 + bob) * p, 1 * p, 0, Math.PI * 2);
   ctx.fill();
   R(-4, -10, 8, 3, '#f4f1ea');
+}
+
+/** Glockenspiel am Stadthaus in der Stadtansicht: Klinkerfeld, schwingende Glocken, wandernde Figuren. */
+function glockenspielKlein(ctx: CanvasRenderingContext2D, X: number, Y: number, p: number, t: number) {
+  const R = (x: number, y: number, w: number, h: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(X + x * p, Y + y * p, w * p, h * p);
+  };
+  R(0, 0, 44, 13, '#8a4234');
+  for (let y = 0; y < 13; y += 2) R(0, y, 44, 0.5, '#6a2e24');
+  // Uhr
+  ctx.fillStyle = '#f4efe6';
+  ctx.beginPath();
+  ctx.arc(X + 5 * p, Y + 4 * p, 3 * p, 0, Math.PI * 2);
+  ctx.fill();
+  // Glocken
+  for (let i = 0; i < 6; i++) {
+    const sw = Math.sin(t / 380 + i) * 0.8;
+    R(12 + i * 5 + sw, 1, 3, 3, '#3c4044');
+  }
+  // Sims mit Figuren
+  R(0, 9, 44, 2, '#3f4a44');
+  for (let k = 0; k < 5; k++) {
+    const x = ((t / 1000) * 3 + k * 9) % 44;
+    R(x, 6, 2, 3, ['#3c5a3a', '#efe9dc', '#6a8ab0', '#4a4a4e', '#2f4a3a'][k]);
+  }
 }

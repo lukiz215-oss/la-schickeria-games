@@ -1,3 +1,4 @@
+import { Glockenspiel } from './Glockenspiel';
 import { Boxautomat } from './Boxautomat';
 import { GildeuhrView } from './Gildeuhr';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -681,9 +682,10 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               onClose={() => setPlaying(null)}
             />
           )}
+          {playing && playing.game === 'glocken' && <Glockenspiel onClose={() => setPlaying(null)} />}
           {playing && playing.game === 'gildeuhr' && <GildeuhrView onClose={() => setPlaying(null)} />}
           {playing && playing.game === 'eis' && <EisMenu taler={hud.taler} onBuy={(f) => gameRef.current!.buyIce(f)} onClose={() => setPlaying(null)} />}
-          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && playing.game !== 'gildeuhr' && playing.game !== 'box' && (
+          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && playing.game !== 'gildeuhr' && playing.game !== 'box' && playing.game !== 'glocken' && (
             <MiniGame
               game={playing.game}
               onDone={(won, amount) => {
@@ -909,6 +911,7 @@ const STATION_LABEL: Record<Station['game'], string> = {
   eis: '🍦 Eis kaufen',
   gildeuhr: '⏰ Gildeuhr angucken',
   box: '🥊 Boxautomat',
+  glocken: '🔔 Glockenspiel ansehen',
 };
 
 const EIS_SORTEN = [
