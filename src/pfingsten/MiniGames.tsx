@@ -9,9 +9,9 @@ const W = 320;
 const H = 420;
 
 type Done = (won: boolean, amount?: number) => void;
-export type MiniGameId = 'dosen' | 'schiessen' | 'rad' | 'zapfen' | 'quiz' | 'spuelen' | 'fischjob';
+export type MiniGameId = 'dosen' | 'schiessen' | 'rad' | 'zapfen' | 'quiz' | 'spuelen' | 'fischjob' | 'werfen';
 
-const TITLE: Record<MiniGameId, string> = { dosen: '🥫 Dosenwerfen', schiessen: '🎯 Schießbude', rad: '🎡 Glücksrad', zapfen: '🍺 Bier zapfen', quiz: '❓ Quiz', spuelen: '🫧 Gläser spülen', fischjob: '🐟 Fischbrötchen verkaufen' };
+const TITLE: Record<MiniGameId, string> = { dosen: '🥫 Dosenwerfen', schiessen: '🎯 Schießbude', rad: '🎡 Glücksrad', zapfen: '🍺 Bier zapfen', quiz: '❓ Quiz', spuelen: '🫧 Gläser spülen', fischjob: '🐟 Fischbrötchen verkaufen', werfen: '🍾 Wurfecke' };
 const HELP: Record<MiniGameId, string> = {
   dosen: 'Wisch nach oben, um zu werfen. 3 Bälle für 6 Dosen.',
   schiessen: 'Ziel mit dem Finger, loslassen schießt. 3 Treffer aus 5 Schuss.',
@@ -20,6 +20,7 @@ const HELP: Record<MiniGameId, string> = {
   quiz: '',
   spuelen: 'Reib mit dem Finger über die Gläser, bis sie glänzen. 15 Sekunden.',
   fischjob: 'Tipp auf das Brötchen, das der Kunde will. 20 Sekunden.',
+  werfen: 'Wisch nach oben und wirf leere Gläser und Flaschen ins Loch. 3 von 5 müssen rein.',
 };
 
 export function MiniGame({ game, onDone }: { game: MiniGameId; onDone: Done }) {
@@ -46,7 +47,7 @@ export function MiniGame({ game, onDone }: { game: MiniGameId; onDone: Done }) {
       const r = c.getBoundingClientRect();
       return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
     };
-    const f = { dosen, schiessen, rad, zapfen, spuelen, fischjob }[game];
+    const f = { dosen, schiessen, rad, zapfen, spuelen, fischjob, werfen }[game];
     return f(ctx, c, pos, setLeft, setMsg, finish);
   }, []);
 
@@ -887,5 +888,149 @@ function fischjob(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, pos: Pos,
   return () => {
     cancelAnimationFrame(raf);
     c.removeEventListener('pointerdown', down);
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Wurfecke: leere Gläser und Flaschen in den Container werfen          */
+/* ------------------------------------------------------------------ */
+
+function werfen(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, pos: Pos, setLeft: (n: number) => void, setMsg: (s: string) => void, finish: Done) {
+  const SHOTS = 5;
+  const NEED = 3;
+  let left = SHOTS;
+  let hits = 0;
+  let over = false;
+  let raf = 0;
+  let last = performance.now();
+  // Container wandert langsam hin und her
+  const hole = { y: 130, w: 84 };
+  let fly: { x: number; y: number; vx: number; vy: number; rot: number; bottle: boolean } | null = null;
+  const shards: { x: number; y: number; vx: number; vy: number; life: number; col: string }[] = [];
+  let next = Math.random() < 0.5;
+  let start: { x: number; y: number; t: number } | null = null;
+  setLeft(left);
+  const holeX = (t: number) => W / 2 + Math.sin(t / 1400) * 60;
+  const drawItem = (x: number, y: number, rot: number, bottle: boolean, s = 1) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(s, s);
+    if (bottle) {
+      ctx.fillStyle = '#2e7d4a';
+      ctx.fillRect(-7, -14, 14, 28);
+      ctx.fillRect(-3, -26, 6, 12);
+      ctx.fillStyle = '#e9c46a';
+      ctx.fillRect(-7, -4, 14, 9);
+    } else {
+      ctx.fillStyle = 'rgba(220,240,255,0.8)';
+      ctx.fillRect(-9, -14, 18, 28);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-9, -14, 18, 28);
+      ctx.strokeRect(9, -7, 6, 14);
+    }
+    ctx.restore();
+  };
+  const end = () => {
+    if (over) return;
+    over = true;
+    setMsg(hits >= NEED ? `${hits} von ${SHOTS} im Container!` : `Nur ${hits} von ${SHOTS} getroffen`);
+    finish(hits >= NEED, hits / SHOTS);
+  };
+  const loop = (t: number) => {
+    const dt = Math.min(50, t - last) / 1000;
+    last = t;
+    const hx = holeX(t);
+    // Hintergrund: Zeltboden und Wand
+    ctx.fillStyle = '#6e6a63';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#efeae0';
+    ctx.fillRect(0, 0, W, 90);
+    ctx.fillStyle = '#c83a3a';
+    for (let k = 0; k < W; k += 40) {
+      ctx.beginPath();
+      ctx.arc(k + 20, 90, 20, 0, Math.PI);
+      ctx.fill();
+    }
+    // Container
+    ctx.fillStyle = '#2f6b3a';
+    ctx.fillRect(hx - 70, hole.y - 10, 140, 90);
+    ctx.fillStyle = '#4c9a58';
+    ctx.fillRect(hx - 70, hole.y - 14, 140, 8);
+    ctx.fillStyle = '#10251a';
+    ctx.fillRect(hx - hole.w / 2, hole.y, hole.w, 18);
+    ctx.fillStyle = '#d8f0dc';
+    ctx.font = '700 12px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('ALTGLAS', hx, hole.y + 50);
+    // Flugobjekt
+    if (fly) {
+      fly.x += fly.vx * dt;
+      fly.y += fly.vy * dt;
+      fly.vy += 900 * dt;
+      fly.rot += dt * 8;
+      const sc = Math.max(0.5, Math.min(1, (fly.y - 60) / 300));
+      drawItem(fly.x, fly.y, fly.rot, fly.bottle, sc);
+      // Höhe des Lochs beim Runterfallen erreicht?
+      if (fly.vy > 0 && fly.y >= hole.y + 6) {
+        const inHole = Math.abs(fly.x - hx) < hole.w / 2;
+        if (inHole) {
+          hits++;
+          for (let k = 0; k < 14; k++) shards.push({ x: fly.x, y: hole.y, vx: (Math.random() - 0.5) * 220, vy: -Math.random() * 220, life: 0.7, col: fly.bottle ? '#4caf50' : '#e8f4ff' });
+          setMsg('Klirr! 🍾');
+        } else setMsg('Daneben');
+        fly = null;
+        if (left === 0) setTimeout(end, 600);
+      } else if (fly.y > H + 40 || fly.x < -40 || fly.x > W + 40) {
+        setMsg('Daneben');
+        fly = null;
+        if (left === 0) setTimeout(end, 600);
+      }
+    }
+    for (const s of shards) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vy += 700 * dt;
+      s.life -= dt;
+      if (s.life > 0) {
+        ctx.fillStyle = s.col;
+        ctx.fillRect(s.x, s.y, 3, 3);
+      }
+    }
+    // Nächstes Teil in der Hand
+    if (!fly && left > 0 && !over) drawItem(W / 2, H - 60, 0, next, 1.3);
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 18px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`🍾 ${hits} / ${NEED}`, 12, 30);
+    raf = requestAnimationFrame(loop);
+  };
+  const down = (e: PointerEvent) => {
+    if (over || fly || left === 0) return;
+    const p = pos(e);
+    start = { x: p.x, y: p.y, t: performance.now() };
+  };
+  const up = (e: PointerEvent) => {
+    if (!start || over || fly || left === 0) return;
+    const p = pos(e);
+    const dy = start.y - p.y;
+    const dx = p.x - start.x;
+    start = null;
+    if (dy < 30) return;
+    // Wischlänge bestimmt die Wurfweite, seitlicher Anteil die Richtung
+    const power = Math.min(1.25, dy / 220);
+    fly = { x: W / 2, y: H - 60, vx: dx * 2.2, vy: -560 * power - 260, rot: 0, bottle: next };
+    next = Math.random() < 0.5;
+    left--;
+    setLeft(left);
+  };
+  c.addEventListener('pointerdown', down);
+  c.addEventListener('pointerup', up);
+  raf = requestAnimationFrame(loop);
+  return () => {
+    cancelAnimationFrame(raf);
+    c.removeEventListener('pointerdown', down);
+    c.removeEventListener('pointerup', up);
   };
 }

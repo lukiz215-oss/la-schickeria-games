@@ -43,6 +43,8 @@ export interface RemotePlayer {
   li?: number;
   /** Vape-Nebel bis (Serverzeit) */
   v?: number;
+  /** tanzt gerade */
+  dn?: 1;
 }
 
 export interface Meta {

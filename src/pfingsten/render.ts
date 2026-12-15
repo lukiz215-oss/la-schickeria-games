@@ -1,7 +1,8 @@
 /** Zeichnet die Welt auf das Canvas: Karte, Gegenstände, Figuren, Namen. */
 import { type Instrument, paradeAt } from './parade';
 import { avatarSprite, itemSprite, type Look, npcSprite, type NpcKind, paintMap, SPR_DENSITY, SPR_FOOT, SPR_H, SPR_W } from './art';
-import { type Actor, type Game, JOBS, RULES } from './engine';
+import { type Actor, type Game, JOBS, RULES, SPOTS } from './engine';
+import { TALK_ROOMS } from './voice';
 import { BUILDINGS, DOORS, hash, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from './map';
 
 const statics = new Map<MapId, { v: number; c: HTMLCanvasElement }>();
@@ -116,6 +117,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   if (srcW > 0 && srcH > 0) ctx.drawImage(st, srcX, srcY, srcW, srcH, Math.round(srcX * k - camX), Math.round(srcY * k - camY), srcW * k, srcH * k);
 
   if (me.map === 'brasserie') brasserieDeko(ctx, sx, sy, tile);
+  if (me.map === 'zelt') zeltBars(ctx, sx, sy, tile);
   // Job-Plätze: goldener Leuchtring am Boden
   for (const j of JOBS) {
     if (j.map !== me.map) continue;
@@ -127,6 +129,15 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
     ctx.stroke();
   }
   if (me.map === 'kino') kinoLeinwand(ctx, sx, sy, tile, Date.now());
+  // Gesprächsräume: dezenter Teppichrahmen
+  for (const tr of TALK_ROOMS) {
+    if (tr.map !== me.map) continue;
+    ctx.strokeStyle = 'rgba(120, 200, 255, 0.35)';
+    ctx.lineWidth = Math.max(2, tile / 14);
+    ctx.setLineDash([tile / 4, tile / 6]);
+    ctx.strokeRect(sx(tr.x0) + tile * 0.1, sy(tr.y0) + tile * 0.1, (tr.x1 - tr.x0) * tile - tile * 0.2, (tr.y1 - tr.y0) * tile - tile * 0.2);
+    ctx.setLineDash([]);
+  }
 
   const now = g.now();
   const t = Date.now();
@@ -171,12 +182,22 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
     list.push({
       y: a.y,
       draw: () => {
-        const frame = a.moving ? (Math.floor(a.anim / 140) % 2 ? 1 : 2) : 0;
-        drawSprite(avatarSprite(a.look, a.dir, frame, a.drinking > 0), a.x, a.y);
+        if (a.fx.dance) {
+          // Tanzen: hüpfen, wippen und sich drehen wie die Menge vor der Bühne
+          const ph = t / 260 + hash(a.id.length, a.name.length, 5) * 6;
+          const hop = Math.max(0, Math.sin(ph)) * 0.18;
+          const dirs = [0, 2, 3, 1];
+          drawSprite(avatarSprite(a.look, dirs[Math.floor(t / 900) % 4], Math.floor(ph) % 2 ? 1 : 2, false), a.x + Math.sin(ph * 0.5) * 0.12, a.y - hop);
+        } else {
+          const frame = a.moving ? (Math.floor(a.anim / 140) % 2 ? 1 : 2) : 0;
+          drawSprite(avatarSprite(a.look, a.dir, frame, a.drinking > 0), a.x, a.y);
+        }
         if (a.fx.vape && a.fx.vape > now) drawVapeFog(ctx, sx(a.x), sy(a.y), tile, t, (a.fx.vape - now) / 1000, a.id);
       },
     });
   }
+  // Gildeuhr am Straßenrand südlich vom alten Rathaus
+  if (outside) list.push({ y: GILDEUHR.y, draw: () => drawGildeuhr(ctx, sx(GILDEUHR.x), sy(GILDEUHR.y), tile / 16, t) });
   if (outside) for (const p of g.patrols(now)) list.push({ y: p.y, draw: () => drawSprite(npcSprite('ordnung', p.dir, Math.floor(t / 160) % 2 ? 1 : 2), p.x, p.y) });
   if (outside) {
     // Band auf der Bühne
@@ -264,6 +285,8 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
       tag(job ? `💼 ${b.name}` : b.name, X, Y, b.door ? 'rgba(20,16,10,0.82)' : 'rgba(20,16,10,0.55)', b.door ? '#f6dfa0' : '#ddd');
     }
   else for (const w of map.wc) tag('WC', sx(w.x), sy(w.y) - 0.2 * tile, 'rgba(20,16,10,0.75)', '#9fd3ff');
+  for (const sp of SPOTS) if (sp.map === me.map) tag(sp.name, sx(sp.x), sy(sp.y) - 1.3 * tile, 'rgba(20,16,10,0.85)', '#f6dfa0');
+  for (const tr of TALK_ROOMS) if (tr.map === me.map) tag(`🎙️ Gesprächsraum: alle hier hören sich`, sx((tr.x0 + tr.x1) / 2), sy(tr.y0) + 0.35 * tile, 'rgba(20,40,60,0.8)', '#bfe4ff');
   for (const j of JOBS) {
     if (j.map !== me.map) continue;
     const w = g.wait(j.id);
@@ -566,4 +589,103 @@ function drawPuke(ctx: CanvasRenderingContext2D, X: number, Y: number, ps: numbe
       ctx.fill();
     }
   }
+}
+
+/** Festzelt: Weinflaschen auf der Weinbar, bunte Cocktails auf der Bar oben. */
+function zeltBars(ctx: CanvasRenderingContext2D, sx: (x: number) => number, sy: (y: number) => number, tile: number) {
+  const p = tile / 32;
+  const R = (x: number, y: number, w: number, h: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(x, y, w * p, h * p);
+  };
+  // Weinbar (linke Theke unten)
+  for (let y = 13; y <= 16; y++) {
+    const X = sx(3);
+    const Y = sy(y);
+    const col = ['#5a0f1e', '#c9d36a', '#e89aa8', '#5a0f1e'][y - 13];
+    R(X + 6 * p, Y + 4 * p, 6, 16, col);
+    R(X + 8 * p, Y - 2 * p, 2, 7, col);
+    R(X + 6 * p, Y + 10 * p, 6, 5, '#f1e6c8');
+    R(X + 18 * p, Y + 14 * p, 7, 5, 'rgba(240,240,255,0.8)');
+    R(X + 21 * p, Y + 19 * p, 1, 5, 'rgba(240,240,255,0.8)');
+    R(X + 18 * p, Y + 15 * p, 7, 3, col);
+  }
+  // Schild über der Weinbar
+  ctx.fillStyle = '#4a0f1a';
+  ctx.fillRect(sx(1.1), sy(12.15), 2.8 * tile, 0.55 * tile);
+  ctx.fillStyle = '#f6dfa0';
+  ctx.font = `700 ${Math.round(tile * 0.32)}px Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Weinbar', sx(2.5), sy(12.43));
+  // Cocktailbar (Theke oben)
+  const cols = ['#ff5fa2', '#7fe0ff', '#ffd23f', '#9bff7a', '#ff8c42'];
+  for (let x = 11; x <= 20; x++) {
+    const X = sx(x);
+    const Y = sy(3);
+    const c = cols[x % cols.length];
+    R(X + 10 * p, Y + 6 * p, 10, 8, c);
+    R(X + 10 * p, Y + 5 * p, 10, 2, 'rgba(255,255,255,0.7)');
+    R(X + 14 * p, Y + 14 * p, 2, 5, 'rgba(255,255,255,0.7)');
+    R(X + 11 * p, Y + 19 * p, 8, 2, 'rgba(255,255,255,0.7)');
+    R(X + 18 * p, Y + 1 * p, 2, 7, '#3fbf5f');
+  }
+  ctx.fillStyle = '#2a0f30';
+  ctx.fillRect(sx(13.2), sy(1.55), 5.6 * tile, 0.55 * tile);
+  ctx.fillStyle = '#ff9be0';
+  ctx.font = `700 ${Math.round(tile * 0.34)}px Georgia, serif`;
+  ctx.fillText('Cocktailbar', sx(16), sy(1.83));
+}
+
+/** Standort der Gildeuhr (Fußpunkt, Kacheln). */
+export const GILDEUHR = { x: 14.15, y: 56.75 };
+
+/** Gildeuhr in der Stadt: Granitturm, Uhr, drei Bogenfenster, Spitzbogen mit Trommler. */
+function drawGildeuhr(ctx: CanvasRenderingContext2D, X: number, Y: number, p: number, t: number) {
+  const R = (x: number, y: number, w: number, h: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(X + x * p), Math.round(Y + y * p), Math.ceil(w * p), Math.ceil(h * p));
+  };
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(X, Y, 10 * p, 3 * p, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const g = '#a8968c';
+  const gd = '#8a786f';
+  R(-9, -10, 18, 10, gd); // Sockel
+  R(-9, -10, 18, 2, g);
+  R(-7, -34, 14, 24, g); // Schaft
+  R(-7, -34, 2, 24, '#b8a79d');
+  R(-3, -22, 6, 12, '#3a3230'); // Spitzbogen innen
+  R(-2, -24, 4, 2, '#3a3230');
+  R(-1, -21, 2, 2, '#2a2222'); // Trommler mit Zylinder
+  R(-1, -23, 2, 1, '#111');
+  R(-1.5, -19, 3, 6, '#3d3a36');
+  R(-1.5, -16, 3, 2, '#7a5a3a');
+  R(-6, -13, 12, 3, gd); // Tafel
+  R(-5, -40, 10, 6, g); // Kopf
+  R(-4, -38.5, 2, 2, '#2a2222');
+  R(-1, -38.5, 2, 2, '#2a2222');
+  R(2, -38.5, 2, 2, '#2a2222');
+  R(-6, -50, 12, 10, g);
+  R(-3, -54, 6, 4, g);
+  // Uhr
+  ctx.fillStyle = '#2a2420';
+  ctx.beginPath();
+  ctx.arc(X, Y - 45 * p, 5 * p, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f4efe6';
+  ctx.beginPath();
+  ctx.arc(X, Y - 45 * p, 4 * p, 0, Math.PI * 2);
+  ctx.fill();
+  // Zeiger laufen rückwärts
+  ctx.strokeStyle = '#111';
+  ctx.lineWidth = Math.max(1, p * 0.8);
+  const a = -(t / 60000) * Math.PI * 2;
+  ctx.beginPath();
+  ctx.moveTo(X, Y - 45 * p);
+  ctx.lineTo(X + Math.sin(a) * 3.2 * p, Y - 45 * p - Math.cos(a) * 3.2 * p);
+  ctx.moveTo(X, Y - 45 * p);
+  ctx.lineTo(X + Math.sin(a / 12) * 2 * p, Y - 45 * p - Math.cos(a / 12) * 2 * p);
+  ctx.stroke();
 }
