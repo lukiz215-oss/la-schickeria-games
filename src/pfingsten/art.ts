@@ -728,6 +728,36 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
       R(ctx, X + d + 7, fy + 13, 1, 13, '#6c8aa8');
       break;
     }
+    case 'eisdiele': {
+      // Eisdiele, Eingang zur Straße (Osten): Pastellfront, gestreifte Markise, Waffel-Schild
+      const FW = 24;
+      const fx = X + W - FW;
+      roof(0, H, '#8a6f78');
+      R(ctx, X + 4, Y + H / 2 - 1, W - FW - 8, 2, '#9e8790');
+      R(ctx, fx, Y, FW, H, '#f6d6e0');
+      for (let k = 0; k < H; k += 8) R(ctx, fx, Y + k, 7, 4, '#7fd1c1');
+      for (let k = 4; k < H; k += 8) R(ctx, fx, Y + k, 7, 4, '#ffffff');
+      const dy = b.door ? (b.door.y - b.y) * 16 : H / 2 - 8;
+      for (let k = Y + 6; k < Y + H - 6; k += 16) if (Math.abs(k - (Y + dy)) > 14) {
+        R(ctx, fx + 10, k, 10, 10, '#bfe8f2');
+        R(ctx, fx + 10, k + 8, 10, 2, '#e9a3b8');
+      }
+      R(ctx, fx + 9, Y + dy + 1, 13, 14, '#c77f95');
+      R(ctx, fx + 10, Y + dy + 2, 11, 13, '#ffe9f0');
+      // Waffel mit drei Kugeln als Schild
+      const sx0 = fx - 10;
+      const sy0 = Y + 4;
+      ctx.fillStyle = '#d9a35a';
+      ctx.beginPath();
+      ctx.moveTo(sx0, sy0 + 10);
+      ctx.lineTo(sx0 + 8, sy0 + 10);
+      ctx.lineTo(sx0 + 4, sy0 + 20);
+      ctx.fill();
+      R(ctx, sx0, sy0 + 6, 8, 5, '#f28aa0');
+      R(ctx, sx0 + 1, sy0 + 2, 6, 5, '#6b3e26');
+      R(ctx, sx0 + 2, sy0 - 1, 4, 4, '#f6e7b4');
+      break;
+    }
     case 'fischbude': {
       R(ctx, X, Y, W, 16, '#f4f1ea');
       for (let k = 0; k < W; k += 6) R(ctx, X + k, Y, 3, 16, '#1f5fae');

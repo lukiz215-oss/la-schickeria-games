@@ -29,6 +29,8 @@ export const RULES = {
   pegelFrom: 5, // ab so vielen Bieren wird die Steuerung wackelig
   pegelStep: 0.06, // je weiteres Bier etwas mehr
   pegelMax: 0.5, // spielbar bleiben
+  eisPerKugel: 1, // Taler
+  eisMsPerKugel: 10000, // so lange kein Pegel-Schwanken je Kugel
   patrolSpeed: 2.3,
   patrolCount: 2,
   caughtCooldown: 6000,
@@ -52,7 +54,7 @@ export const RULES = {
 /** Preise in Schickeria-Talern */
 export const PRICES: Record<ItemKind, number> = { bier: 4, kurzer: 5, wasser: 2, cola: 2, fanta: 2, alster: 3, fisch: 5, gyros: 8, pommes: 4, mett: 4, charly: 15, runde: 20, vape: 8 };
 
-export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen' | 'spuelen' | 'fischjob' | 'werfen' | 'cocktail' | 'wein';
+export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen' | 'spuelen' | 'fischjob' | 'werfen' | 'cocktail' | 'wein' | 'eis';
 export interface Station {
   id: string;
   game: StationGame;
@@ -151,7 +153,7 @@ export interface Actor {
   bladder: number;
   /** Schickeria-Taler */
   taler: number;
-  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose' | 'vape' | 'dance' | 'pegel', number>>; // läuft ab um (Zeit)
+  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose' | 'vape' | 'dance' | 'pegel' | 'eis', number>>; // läuft ab um (Zeit)
   peeUntil: number;
   caughtUntil: number;
   doorCooldown: number;
@@ -700,6 +702,7 @@ export class Game {
       if (!b.game || !b.door) continue;
       const f = doorDir(b, b.door);
       if (Math.hypot(b.door.x + 0.5 + f.ox * 0.9 - a.x, b.door.y + 0.5 + f.oy * 0.9 - a.y) > 1.5) continue;
+      if (b.game === 'eis') return [{ id: 'eis', game: 'eis', name: 'Eisdiele', cost: 0, wait: 0 }];
       if (b.game === 'bank')
         return [
           { id: 'bank-rad', game: 'rad', name: 'Glücksrad', cost: 0, wait: this.wait('bank-rad') },
@@ -902,6 +905,18 @@ export class Game {
     return '';
   }
 
+  /** Eis kaufen: 1 Taler pro Kugel. Eis kühlt den Kopf, solange es hält schwankt nichts. */
+  buyIce(kugeln: number): string {
+    const a = this.self;
+    const price = kugeln * RULES.eisPerKugel;
+    if (kugeln < 1) return 'Erst eine Sorte aussuchen';
+    if (a.taler < price) return 'Zu wenig Taler';
+    a.taler -= price;
+    a.fx.eis = this.now() + kugeln * RULES.eisMsPerKugel;
+    this.toast(`${kugeln} ${kugeln === 1 ? 'Kugel' : 'Kugeln'} Eis`, `Kühlt den Kopf: ${Math.round((kugeln * RULES.eisMsPerKugel) / 1000)} Sekunden kein Schwanken`, '🍦');
+    return '';
+  }
+
   /** Tanzfläche vor der Bühne im Festzelt */
   onDanceFloor(a: Actor = this.self) {
     return a.map === 'zelt' && a.x >= DANCE_FLOOR.x0 && a.x < DANCE_FLOOR.x1 && a.y >= DANCE_FLOOR.y0 && a.y < DANCE_FLOOR.y1;
@@ -915,6 +930,7 @@ export class Game {
 
   /** Pegel: ab ein paar Bieren schwankt die Steuerung, mit jedem Bier etwas mehr. */
   pegelLevel() {
+    if (this.self.fx.eis && this.self.fx.eis > this.now()) return 0;
     if (this.self.fx.pegel && this.self.fx.pegel > this.now()) return RULES.pegelMax;
     return Math.min(RULES.pegelMax, Math.max(0, this.self.beers - RULES.pegelFrom + 1) * RULES.pegelStep);
   }

@@ -45,12 +45,12 @@ export interface Door {
   b: number;
 }
 
-export type BoothGame = 'dosen' | 'schiessen' | 'bank';
+export type BoothGame = 'dosen' | 'schiessen' | 'bank' | 'eis';
 
 export interface Building {
   id: string;
   name: string;
-  style: 'brasserie' | 'zorbas' | 'rathaus' | 'neuesrathaus' | 'zelt' | 'kino' | 'fischbude' | 'pommesbude' | 'bude' | 'buehne' | 'bank' | 'lokal';
+  style: 'brasserie' | 'zorbas' | 'rathaus' | 'neuesrathaus' | 'zelt' | 'kino' | 'fischbude' | 'pommesbude' | 'bude' | 'buehne' | 'bank' | 'eisdiele' | 'lokal';
   x: number;
   y: number;
   w: number;

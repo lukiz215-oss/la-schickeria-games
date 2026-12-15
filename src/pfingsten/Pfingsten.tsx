@@ -227,6 +227,9 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
           <b>🍸 Cocktail- und Weinbar</b> Im Festzelt bestellst du oben an der Cocktailbar und unten links an der Weinbar von der Karte. Der Long Island (ohne Cola) haut sofort für 20 Sekunden voll rein.
         </p>
         <p>
+          <b>🍦 Eisdiele</b> Unten an der Straße, am alten Rathaus vorbei auf der linken Seite. Jede Kugel kostet {RULES.eisPerKugel} Taler und kühlt den Kopf: 10 Sekunden pro Kugel schwankt nichts.
+        </p>
+        <p>
           <b>🍾 Wurfecke</b> Neben der Weinbar wirfst du leere Gläser und Flaschen in den Altglascontainer. 3 Taler Einsatz, bei 3 von 5 Treffern gibt es 5 bis 10 Taler.
         </p>
         <p>
@@ -649,7 +652,8 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
           {playing && (playing.game === 'cocktail' || playing.game === 'wein') && (
             <DrinkMenu menu={playing.game} taler={hud.taler} onOrder={(d) => gameRef.current!.order(d)} onClose={() => setPlaying(null)} />
           )}
-          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && (
+          {playing && playing.game === 'eis' && <EisMenu taler={hud.taler} onBuy={(n) => gameRef.current!.buyIce(n)} onClose={() => setPlaying(null)} />}
+          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && (
             <MiniGame
               game={playing.game}
               onDone={(won, amount) => {
@@ -858,7 +862,70 @@ const STATION_LABEL: Record<Station['game'], string> = {
   werfen: '🍾 Wurfecke',
   cocktail: '🍸 Cocktails bestellen',
   wein: '🍷 Wein bestellen',
+  eis: '🍦 Eis kaufen',
 };
+
+const EIS_SORTEN = [
+  { id: 'vanille', name: 'Vanille', col: '#f6e7b4' },
+  { id: 'schoko', name: 'Schoko', col: '#6b3e26' },
+  { id: 'erdbeer', name: 'Erdbeer', col: '#f28aa0' },
+  { id: 'stracciatella', name: 'Stracciatella', col: '#f4f1ea' },
+  { id: 'zitrone', name: 'Zitrone', col: '#f7e463' },
+  { id: 'pistazie', name: 'Pistazie', col: '#a8c66c' },
+  { id: 'malaga', name: 'Malaga', col: '#c9a27a' },
+];
+
+/** Eisdiele: Kugeln antippen, ab der sechsten fragt der Eismacher nach. */
+function EisMenu({ taler, onBuy, onClose }: { taler: number; onBuy: (n: number) => string; onClose: () => void }) {
+  const [kugeln, setKugeln] = useState<string[]>([]);
+  const [msg, setMsg] = useState('');
+  const n = kugeln.length;
+  const price = n * RULES.eisPerKugel;
+  return (
+    <div class="pf-mini" onClick={onClose}>
+      <div class="pf-menu eis" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <b>Eisdiele</b>
+          <span>{taler} 🪙</span>
+        </header>
+        <div class="pf-eis-cone">
+          <div class="pf-eis-stack">
+            {kugeln.map((k, i) => (
+              <i key={i} style={{ background: EIS_SORTEN.find((s) => s.id === k)!.col }} />
+            ))}
+          </div>
+          <div class="pf-eis-waffel" />
+        </div>
+        {n > 5 && <p class="pf-eis-frage">🧑‍🍳 „Junge, bist du Thomas?“</p>}
+        <div class="pf-eis-sorten">
+          {EIS_SORTEN.map((s) => (
+            <button key={s.id} disabled={n >= 12 || taler < price + RULES.eisPerKugel} onClick={() => setKugeln([...kugeln, s.id])}>
+              <i style={{ background: s.col }} />
+              {s.name}
+            </button>
+          ))}
+        </div>
+        <div class="pf-eis-actions">
+          <button class="pf-eis-weg" disabled={!n} onClick={() => setKugeln(kugeln.slice(0, -1))}>
+            ↩︎ Kugel weg
+          </button>
+          <button
+            class="pf-menu-close"
+            disabled={!n}
+            onClick={() => {
+              const why = onBuy(n);
+              if (why) setMsg(why);
+              else onClose();
+            }}
+          >
+            {n ? `${n} ${n === 1 ? 'Kugel' : 'Kugeln'} kaufen · ${price} 🪙` : 'Sorte antippen'}
+          </button>
+        </div>
+        {msg && <p class="pf-menu-msg">{msg}</p>}
+      </div>
+    </div>
+  );
+}
 
 /** Getränkekarte der Cocktail- oder Weinbar. */
 function DrinkMenu({ menu, taler, onOrder, onClose }: { menu: 'cocktail' | 'wein'; taler: number; onOrder: (d: Drink) => string; onClose: () => void }) {
