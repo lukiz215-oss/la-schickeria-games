@@ -211,3 +211,4 @@
 .pf-howto-box p { margin: 0; font-size: 14px; line-height: 1.4; color: #d1d1d6; }
 .pf-howto-box b { color: #fff; }
 .pf-howto-box .btn { margin-top: 6px; }
+.pf-ranking li small { color: var(--text-2); margin-right: 12px; }

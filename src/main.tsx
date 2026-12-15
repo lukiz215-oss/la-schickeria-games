@@ -4,6 +4,7 @@ import { useRoute } from './router';
 import { Host } from './views/Host';
 import { Play } from './views/Play';
 import { Screen } from './views/Screen';
+import { Kalender } from './kalender/Kalender';
 import './style.css';
 
 const Saufomat = lazy(() => import('./saufomat/Saufomat').then((m) => ({ default: m.Saufomat })));
@@ -24,6 +25,42 @@ class Guard extends Component<{ children: ComponentChildren }, { err: boolean; n
   }
 }
 
+function Home({ tab }: { tab: 'spiele' | 'kalender' }) {
+  return (
+    <main class="screen home">
+      <img class="logo" src="./logo.png" alt="La Schickeria Games" />
+      <nav class="segmented home-tabs">
+        <a class={tab === 'spiele' ? 'on' : ''} href="#/">
+          🎲 Spiele
+        </a>
+        <a class={tab === 'kalender' ? 'on' : ''} href="#/kalender">
+          📅 Kalender
+        </a>
+      </nav>
+      {tab === 'spiele' ? (
+        <>
+          <a class="demo-teaser saufomat-teaser" href="#/saufomat">
+            <span class="demo-play">🎅</span>
+            <span>
+              <strong>Saufomat vom Weihnaxtmann</strong>
+              <small>Hebel ziehen, Walze dreht, Anweisung gilt</small>
+            </span>
+          </a>
+          <a class="demo-teaser pfingsten-teaser" href="#/gildehausen">
+            <img class="demo-play pf-teaser-wappen" src="./gildehausen-wappen.svg" alt="" />
+            <span>
+              <strong>Gildehausen</strong>
+              <small>Gildefest-Stadtspiel: lauf durch Wildeshausen und sammel Biere</small>
+            </span>
+          </a>
+        </>
+      ) : (
+        <Kalender />
+      )}
+    </main>
+  );
+}
+
 function App() {
   const route = useRoute();
   switch (route.view) {
@@ -39,38 +76,10 @@ function App() {
       return <Suspense fallback={<main class="screen"><p class="hint">Saufomat lädt …</p></main>}><Saufomat /></Suspense>;
     case 'pfingsten':
       return <Suspense fallback={<main class="screen"><p class="hint">Gildehausen lädt …</p></main>}><Pfingsten /></Suspense>;
+    case 'kalender':
+      return <Home tab="kalender" />;
     default:
-      return (
-        <main class="screen home">
-          <img class="logo" src="./logo.png" alt="La Schickeria Games" />
-          <div class="home-actions">
-            <a class="btn gold" href="#/play">Mitspielen</a>
-            <a class="btn grey" href="#/host">Spiel anlegen</a>
-            <a class="btn grey" href="#/screen">Big Screen</a>
-          </div>
-          <a class="demo-teaser" href="#/demo">
-            <span class="demo-play">▶</span>
-            <span>
-              <strong>Demo ansehen</strong>
-              <small>So läuft ein Abend: Spiele, Glücksrad, Finale</small>
-            </span>
-          </a>
-          <a class="demo-teaser saufomat-teaser" href="#/saufomat">
-            <span class="demo-play">🎅</span>
-            <span>
-              <strong>Saufomat vom Weihnaxtmann</strong>
-              <small>Hebel ziehen, Walze dreht, Anweisung gilt</small>
-            </span>
-          </a>
-          <a class="demo-teaser pfingsten-teaser" href="#/gildehausen">
-            <img class="demo-play pf-teaser-wappen" src="./gildehausen-wappen.svg" alt="" />
-            <span>
-              <strong>Gildehausen</strong>
-              <small>Gildefest-Stadtspiel: lauf durch Wildeshausen und sammel Biere</small>
-            </span>
-          </a>
-        </main>
-      );
+      return <Home tab="spiele" />;
   }
 }
 

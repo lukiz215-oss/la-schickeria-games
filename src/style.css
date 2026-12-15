@@ -426,3 +426,25 @@ h1 .info-btn { width: 26px; height: 26px; font-size: 15px; }
 .wheel-slot .hint { font-size: 16px; }
 .stake-row { display: flex; gap: 8px; width: 100%; }
 .stake-row button { flex: 1; }
+
+/* Startseite: Reiter und Kalender */
+.home-tabs { width: 100%; max-width: 360px; }
+.home-tabs a { flex: 1; text-align: center; border-radius: 10px; padding: 12px 8px; font-weight: 600; text-decoration: none; color: var(--text); }
+.home-tabs a.on { background: var(--card-2); color: var(--gold); }
+.kal { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 18px; text-align: left; }
+.kal-filter button { font-size: 14px; color: var(--text); }
+.kal-monat { display: flex; flex-direction: column; gap: 8px; }
+.kal-monat h2 { font-size: 15px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.08em; margin: 0; }
+.kal-termin { display: flex; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; }
+.kal-termin.fest { background: linear-gradient(135deg, rgba(233,196,106,0.18), rgba(233,196,106,0.05)); border-color: rgba(233,196,106,0.45); }
+.kal-termin.next { border-color: var(--gold); box-shadow: 0 0 20px rgba(233,196,106,0.25); }
+.kal-termin.vorbei { opacity: 0.45; }
+.kal-datum { flex: none; width: 44px; display: flex; flex-direction: column; align-items: center; }
+.kal-datum small { color: var(--text-2); font-size: 12px; }
+.kal-datum strong { font-size: 22px; }
+.kal-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kal-text strong { font-size: 16px; }
+.kal-text small { color: var(--text-2); font-size: 13px; }
+.kal-badge { align-self: flex-start; background: var(--gold); color: #000; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
+.kal-quelle { text-align: center; font-size: 12px; }
+.kal-quelle a { color: var(--gold); }
