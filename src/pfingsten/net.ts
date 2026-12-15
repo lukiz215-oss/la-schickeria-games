@@ -33,6 +33,8 @@ export interface RemotePlayer {
   d: number;
   mv: 0 | 1;
   b: number;
+  /** Gildepunkte */
+  pt?: number;
   h: 0 | 1;
   t: number;
   /** Einhaken: q = Anfrage an, c = eingehakt mit, no = Anfrage abgelehnt von */
@@ -45,6 +47,9 @@ export interface RemotePlayer {
   v?: number;
   /** tanzt gerade */
   dn?: 1;
+  /** trägt Eis bis (Serverzeit), Kugelfarben mit Komma */
+  ei?: number;
+  ek?: string;
 }
 
 export interface Meta {
@@ -56,13 +61,15 @@ export interface Meta {
 }
 
 export interface GameEvent {
-  type: 'runde';
+  type: 'runde' | 'box';
   from: string;
   name: string;
   m: MapId;
   x: number;
   y: number;
   at: number;
+  /** Boxautomat: geschlagene Punkte */
+  score?: number;
 }
 
 export interface Net {

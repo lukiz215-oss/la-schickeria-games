@@ -1,3 +1,5 @@
+import { Glockenspiel } from './Glockenspiel';
+import { Boxautomat } from './Boxautomat';
 import { GildeuhrView } from './Gildeuhr';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS, SPR_H, SPR_W } from './art';
@@ -228,7 +230,16 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
           <b>🍸 Cocktail- und Weinbar</b> Im Festzelt bestellst du oben an der Cocktailbar und unten links an der Weinbar von der Karte. Der Long Island (ohne Cola) haut sofort für 20 Sekunden voll rein.
         </p>
         <p>
-          <b>🍦 Eisdiele</b> Unten an der Straße, am alten Rathaus vorbei auf der linken Seite. Jede Kugel kostet {RULES.eisPerKugel} Taler und kühlt den Kopf: 10 Sekunden pro Kugel schwankt nichts.
+          <b>🍦 Eisdiele</b> Unten an der Straße, am alten Rathaus vorbei auf der linken Seite. Du wählst 1 bis {RULES.eisMax} Kugeln, jede kostet {RULES.eisPerKugel} Taler. Pro Kugel trägst du das Eis 5 Sekunden, und so lange schwankt nichts.
+        </p>
+        <p>
+          <b>⭐ Gildepunkte</b> Zusätzlich zu den Bieren gibt es pro Runde Punkte: {RULES.ptMinigame} für jedes gewonnene Spiel, jeden Job und Automaten, 1 je {RULES.ptWalkTiles} Kacheln Laufen, {RULES.ptRundePerHead} je Mittrinker beim Spendieren, 1 je {RULES.ptDanceMs / 1000} Sekunden Tanzen, {RULES.ptParade} fürs Mitlaufen beim Spielmannszug und {RULES.ptUhr} für den Besuch der Gildeuhr. Eine Niete kostet {-RULES.ptNiete}, das Ordnungsamt {-RULES.ptOrdnungsamt}. Wer am Ende die meisten hat, wird Gildekönig.
+        </p>
+        <p>
+          <b>🥊 Boxautomat</b> Einer steht vor der Brasserie, einer zwischen Dosenwerfen und Schießbude. 3 Taler Einsatz, ab 700 Punkten gibt es 5 bis 10 Taler. Die Bestenliste sammelt die besten Schläge aller Spieler in der Runde.
+        </p>
+        <p>
+          <b>🍝🍟🐟 Wieder nüchtern</b> Penne-Gyros, Pommes und Fischbrötchen setzen den Pegel zurück.
         </p>
         <p>
           <b>🍾 Wurfecke</b> Neben der Weinbar wirfst du leere Gläser und Flaschen in den Altglascontainer. 3 Taler Einsatz, bei 3 von 5 Treffern gibt es 5 bis 10 Taler.
@@ -286,7 +297,9 @@ interface Hud {
   toasts: Game['toasts'];
   place: string;
   kino: boolean;
-  players: { name: string; beers: number; me: boolean }[];
+  players: { name: string; beers: number; points: number; me: boolean }[];
+  points: number;
+  pointsFlash: number;
   standings: Game['standings'];
   drinking: boolean;
   couple: { with: { id: string; name: string } | null; req: { id: string; name: string } | null; incoming: { id: string; name: string }[]; nearby: { id: string; name: string }[] };
@@ -530,6 +543,11 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               <b>{hud.beers}</b>
               {hud.pegel > 0 && <span title="Pegel: die Steuerung schwankt">{hud.pegel >= 0.3 ? '🥴' : '🙂'}</span>}
             </div>
+            <div class="pf-score pf-points" title="Gildepunkte dieser Runde">
+              <span>⭐</span>
+              <b>{hud.points}</b>
+              {hud.pointsFlash !== 0 && <em class={hud.pointsFlash < 0 ? 'minus' : ''}>{hud.pointsFlash > 0 ? `+${hud.pointsFlash}` : hud.pointsFlash}</em>}
+            </div>
             <div class="pf-score pf-taler" title="Schickeria-Taler">
               <span>🪙</span>
               <b>{hud.taler}</b>
@@ -553,6 +571,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
             {hud.players.slice(0, 5).map((p, i) => (
               <div key={p.name + i} class={p.me ? 'me' : ''}>
                 <span>{i + 1}.</span> {p.name} <b>{p.beers}</b>
+                <small>{p.points}⭐</small>
               </div>
             ))}
           </div>
@@ -653,9 +672,20 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
           {playing && (playing.game === 'cocktail' || playing.game === 'wein') && (
             <DrinkMenu menu={playing.game} taler={hud.taler} onOrder={(d) => gameRef.current!.order(d)} onClose={() => setPlaying(null)} />
           )}
+          {playing && playing.game === 'box' && (
+            <Boxautomat
+              game={gameRef.current!}
+              onDone={(won) => {
+                gameRef.current!.stationResult(playing, won, 0);
+                setPlaying(null);
+              }}
+              onClose={() => setPlaying(null)}
+            />
+          )}
+          {playing && playing.game === 'glocken' && <Glockenspiel onClose={() => setPlaying(null)} />}
           {playing && playing.game === 'gildeuhr' && <GildeuhrView onClose={() => setPlaying(null)} />}
-          {playing && playing.game === 'eis' && <EisMenu taler={hud.taler} onBuy={(n) => gameRef.current!.buyIce(n)} onClose={() => setPlaying(null)} />}
-          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && playing.game !== 'gildeuhr' && (
+          {playing && playing.game === 'eis' && <EisMenu taler={hud.taler} onBuy={(f) => gameRef.current!.buyIce(f)} onClose={() => setPlaying(null)} />}
+          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && playing.game !== 'gildeuhr' && playing.game !== 'box' && playing.game !== 'glocken' && (
             <MiniGame
               game={playing.game}
               onDone={(won, amount) => {
@@ -799,14 +829,16 @@ function makeHud(g: Game): Hud {
     const until = g.self.fx[k];
     if (until && until > now) fx.push({ emoji: emo[k], left: Math.ceil((until - now) / 1000) });
   }
-  const players = [g.self, ...g.bots, ...g.remoteActors()].map((a) => ({ name: a.name, beers: a.beers, me: a === g.self })).sort((a, b) => b.beers - a.beers);
+  const players = [g.self, ...g.bots, ...g.remoteActors()].map((a) => ({ name: a.name, beers: a.beers, points: a.points, me: a === g.self })).sort((a, b) => b.beers - a.beers || b.points - a.points);
   const name = (id: string | null) => (id ? { id, name: g.net.others.get(id)?.n ?? g.bots.find((b) => b.id === id)?.name ?? '?' } : null);
   const couple = { with: name(g.couple.with), req: name(g.couple.req), incoming: g.incomingCouple(), nearby: g.couple.with ? [] : g.nearbyForCouple() };
-  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, kino: g.self.map === 'kino', players, standings: g.standings, drinking: g.self.drinking > 0, couple, stations: g.stationsNear(), shop: g.shopNear(), taler: g.self.taler, canPee: g.canPee(), round: g.roundInfo(), pegel: g.pegelLevel(), floor: g.onDanceFloor(), dancing: !!g.self.fx.dance };
+  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, kino: g.self.map === 'kino', players, standings: g.standings, drinking: g.self.drinking > 0, couple, stations: g.stationsNear(), shop: g.shopNear(), taler: g.self.taler, canPee: g.canPee(), round: g.roundInfo(), pegel: g.pegelLevel(), floor: g.onDanceFloor(), dancing: !!g.self.fx.dance, points: g.self.points, pointsFlash: g.pointsFlash && g.pointsFlash.until > Date.now() ? g.pointsFlash.n : 0 };
 }
 
 function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullable<Game['standings']>; isHost: boolean; onAgain: () => void; onClose: () => void }) {
   const king = standings[0];
+  const byPoints = [...standings].sort((a, b) => b.points - a.points);
+  const gilde = byPoints[0];
   return (
     <div class="pf-results">
       <div class="pf-results-card">
@@ -822,6 +854,18 @@ function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullab
             <li key={s.id} class={s.me ? 'me' : ''}>
               <span>{s.name}</span>
               <b>{s.beers} 🍺</b>
+            </li>
+          ))}
+        </ol>
+        <p class="eyebrow">Gildekönig: die meisten Gildepunkte</p>
+        <h3 class="pf-gilde-king">
+          ⭐ {gilde.name} · {gilde.points}
+        </h3>
+        <ol class="pf-ranking">
+          {byPoints.map((s) => (
+            <li key={s.id} class={s.me ? 'me' : ''}>
+              <span>{s.name}</span>
+              <b>{s.points} ⭐</b>
             </li>
           ))}
         </ol>
@@ -866,6 +910,8 @@ const STATION_LABEL: Record<Station['game'], string> = {
   wein: '🍷 Wein bestellen',
   eis: '🍦 Eis kaufen',
   gildeuhr: '⏰ Gildeuhr angucken',
+  box: '🥊 Boxautomat',
+  glocken: '🔔 Glockenspiel ansehen',
 };
 
 const EIS_SORTEN = [
@@ -878,12 +924,18 @@ const EIS_SORTEN = [
   { id: 'malaga', name: 'Malaga', col: '#c9a27a' },
 ];
 
-/** Eisdiele: Kugeln antippen, ab der sechsten fragt der Eismacher nach. */
-function EisMenu({ taler, onBuy, onClose }: { taler: number; onBuy: (n: number) => string; onClose: () => void }) {
-  const [kugeln, setKugeln] = useState<string[]>([]);
+/** Eisdiele: Anzahl Kugeln wählen (1 bis 8), Sorten antippen; ab der sechsten fragt der Eismacher nach. */
+function EisMenu({ taler, onBuy, onClose }: { taler: number; onBuy: (farben: string[]) => string; onClose: () => void }) {
+  const [kugeln, setKugeln] = useState<string[]>(['vanille']);
   const [msg, setMsg] = useState('');
   const n = kugeln.length;
   const price = n * RULES.eisPerKugel;
+  const col = (id: string) => EIS_SORTEN.find((s) => s.id === id)!.col;
+  const setAnzahl = (k: number) => {
+    const next = kugeln.slice(0, k);
+    while (next.length < k) next.push(EIS_SORTEN[next.length % EIS_SORTEN.length].id);
+    setKugeln(next);
+  };
   return (
     <div class="pf-mini" onClick={onClose}>
       <div class="pf-menu eis" onClick={(e) => e.stopPropagation()}>
@@ -894,34 +946,39 @@ function EisMenu({ taler, onBuy, onClose }: { taler: number; onBuy: (n: number) 
         <div class="pf-eis-cone">
           <div class="pf-eis-stack">
             {kugeln.map((k, i) => (
-              <i key={i} style={{ background: EIS_SORTEN.find((s) => s.id === k)!.col }} />
+              <i key={i} style={{ background: col(k) }} />
             ))}
           </div>
           <div class="pf-eis-waffel" />
         </div>
         {n > 5 && <p class="pf-eis-frage">🧑‍🍳 „Junge, bist du Thomas?“</p>}
+        <div class="pf-eis-anzahl" role="group" aria-label="Anzahl Kugeln">
+          <span>Kugeln</span>
+          {Array.from({ length: RULES.eisMax }, (_, i) => i + 1).map((k) => (
+            <button key={k} class={k === n ? 'on' : ''} disabled={taler < k * RULES.eisPerKugel} onClick={() => setAnzahl(k)}>
+              {k}
+            </button>
+          ))}
+        </div>
+        <p class="pf-eis-hint">Sorte antippen: ändert die oberste Kugel</p>
         <div class="pf-eis-sorten">
           {EIS_SORTEN.map((s) => (
-            <button key={s.id} disabled={n >= 12 || taler < price + RULES.eisPerKugel} onClick={() => setKugeln([...kugeln, s.id])}>
+            <button key={s.id} onClick={() => setKugeln([...kugeln.slice(0, -1), s.id])}>
               <i style={{ background: s.col }} />
               {s.name}
             </button>
           ))}
         </div>
         <div class="pf-eis-actions">
-          <button class="pf-eis-weg" disabled={!n} onClick={() => setKugeln(kugeln.slice(0, -1))}>
-            ↩︎ Kugel weg
-          </button>
           <button
             class="pf-menu-close"
-            disabled={!n}
             onClick={() => {
-              const why = onBuy(n);
+              const why = onBuy(kugeln.map(col));
               if (why) setMsg(why);
               else onClose();
             }}
           >
-            {n ? `${n} ${n === 1 ? 'Kugel' : 'Kugeln'} kaufen · ${price} 🪙` : 'Sorte antippen'}
+            {`${n} ${n === 1 ? 'Kugel' : 'Kugeln'} kaufen · ${price} 🪙`}
           </button>
         </div>
         {msg && <p class="pf-menu-msg">{msg}</p>}
