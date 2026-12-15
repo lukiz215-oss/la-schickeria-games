@@ -45,6 +45,9 @@ export interface RemotePlayer {
   v?: number;
   /** tanzt gerade */
   dn?: 1;
+  /** trägt Eis bis (Serverzeit), Kugelfarben mit Komma */
+  ei?: number;
+  ek?: string;
 }
 
 export interface Meta {

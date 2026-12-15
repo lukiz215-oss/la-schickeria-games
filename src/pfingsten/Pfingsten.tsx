@@ -228,7 +228,7 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
           <b>🍸 Cocktail- und Weinbar</b> Im Festzelt bestellst du oben an der Cocktailbar und unten links an der Weinbar von der Karte. Der Long Island (ohne Cola) haut sofort für 20 Sekunden voll rein.
         </p>
         <p>
-          <b>🍦 Eisdiele</b> Unten an der Straße, am alten Rathaus vorbei auf der linken Seite. Jede Kugel kostet {RULES.eisPerKugel} Taler und kühlt den Kopf: 10 Sekunden pro Kugel schwankt nichts.
+          <b>🍦 Eisdiele</b> Unten an der Straße, am alten Rathaus vorbei auf der linken Seite. Du wählst 1 bis {RULES.eisMax} Kugeln, jede kostet {RULES.eisPerKugel} Taler. Pro Kugel trägst du das Eis 5 Sekunden, und so lange schwankt nichts.
         </p>
         <p>
           <b>🍾 Wurfecke</b> Neben der Weinbar wirfst du leere Gläser und Flaschen in den Altglascontainer. 3 Taler Einsatz, bei 3 von 5 Treffern gibt es 5 bis 10 Taler.
@@ -654,7 +654,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
             <DrinkMenu menu={playing.game} taler={hud.taler} onOrder={(d) => gameRef.current!.order(d)} onClose={() => setPlaying(null)} />
           )}
           {playing && playing.game === 'gildeuhr' && <GildeuhrView onClose={() => setPlaying(null)} />}
-          {playing && playing.game === 'eis' && <EisMenu taler={hud.taler} onBuy={(n) => gameRef.current!.buyIce(n)} onClose={() => setPlaying(null)} />}
+          {playing && playing.game === 'eis' && <EisMenu taler={hud.taler} onBuy={(f) => gameRef.current!.buyIce(f)} onClose={() => setPlaying(null)} />}
           {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && playing.game !== 'gildeuhr' && (
             <MiniGame
               game={playing.game}
@@ -878,12 +878,18 @@ const EIS_SORTEN = [
   { id: 'malaga', name: 'Malaga', col: '#c9a27a' },
 ];
 
-/** Eisdiele: Kugeln antippen, ab der sechsten fragt der Eismacher nach. */
-function EisMenu({ taler, onBuy, onClose }: { taler: number; onBuy: (n: number) => string; onClose: () => void }) {
-  const [kugeln, setKugeln] = useState<string[]>([]);
+/** Eisdiele: Anzahl Kugeln wählen (1 bis 8), Sorten antippen; ab der sechsten fragt der Eismacher nach. */
+function EisMenu({ taler, onBuy, onClose }: { taler: number; onBuy: (farben: string[]) => string; onClose: () => void }) {
+  const [kugeln, setKugeln] = useState<string[]>(['vanille']);
   const [msg, setMsg] = useState('');
   const n = kugeln.length;
   const price = n * RULES.eisPerKugel;
+  const col = (id: string) => EIS_SORTEN.find((s) => s.id === id)!.col;
+  const setAnzahl = (k: number) => {
+    const next = kugeln.slice(0, k);
+    while (next.length < k) next.push(EIS_SORTEN[next.length % EIS_SORTEN.length].id);
+    setKugeln(next);
+  };
   return (
     <div class="pf-mini" onClick={onClose}>
       <div class="pf-menu eis" onClick={(e) => e.stopPropagation()}>
@@ -894,34 +900,39 @@ function EisMenu({ taler, onBuy, onClose }: { taler: number; onBuy: (n: number) 
         <div class="pf-eis-cone">
           <div class="pf-eis-stack">
             {kugeln.map((k, i) => (
-              <i key={i} style={{ background: EIS_SORTEN.find((s) => s.id === k)!.col }} />
+              <i key={i} style={{ background: col(k) }} />
             ))}
           </div>
           <div class="pf-eis-waffel" />
         </div>
         {n > 5 && <p class="pf-eis-frage">🧑‍🍳 „Junge, bist du Thomas?“</p>}
+        <div class="pf-eis-anzahl" role="group" aria-label="Anzahl Kugeln">
+          <span>Kugeln</span>
+          {Array.from({ length: RULES.eisMax }, (_, i) => i + 1).map((k) => (
+            <button key={k} class={k === n ? 'on' : ''} disabled={taler < k * RULES.eisPerKugel} onClick={() => setAnzahl(k)}>
+              {k}
+            </button>
+          ))}
+        </div>
+        <p class="pf-eis-hint">Sorte antippen: ändert die oberste Kugel</p>
         <div class="pf-eis-sorten">
           {EIS_SORTEN.map((s) => (
-            <button key={s.id} disabled={n >= 12 || taler < price + RULES.eisPerKugel} onClick={() => setKugeln([...kugeln, s.id])}>
+            <button key={s.id} onClick={() => setKugeln([...kugeln.slice(0, -1), s.id])}>
               <i style={{ background: s.col }} />
               {s.name}
             </button>
           ))}
         </div>
         <div class="pf-eis-actions">
-          <button class="pf-eis-weg" disabled={!n} onClick={() => setKugeln(kugeln.slice(0, -1))}>
-            ↩︎ Kugel weg
-          </button>
           <button
             class="pf-menu-close"
-            disabled={!n}
             onClick={() => {
-              const why = onBuy(n);
+              const why = onBuy(kugeln.map(col));
               if (why) setMsg(why);
               else onClose();
             }}
           >
-            {n ? `${n} ${n === 1 ? 'Kugel' : 'Kugeln'} kaufen · ${price} 🪙` : 'Sorte antippen'}
+            {`${n} ${n === 1 ? 'Kugel' : 'Kugeln'} kaufen · ${price} 🪙`}
           </button>
         </div>
         {msg && <p class="pf-menu-msg">{msg}</p>}

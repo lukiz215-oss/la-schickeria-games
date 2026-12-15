@@ -210,3 +210,10 @@
 .pf-uhr-count b { font-size: 46px; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
 .pf-uhr-count span { font-weight: 700; }
 .pf-uhr-count small { color: rgba(255, 255, 255, 0.7); font-variant-numeric: tabular-nums; }
+
+.pf-eis-anzahl { display: flex; align-items: center; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.pf-eis-anzahl span { font-weight: 700; margin-right: 4px; color: #ffd6e8; }
+.pf-eis-anzahl button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.1); color: #fff; font-weight: 800; cursor: pointer; }
+.pf-eis-anzahl button.on { background: var(--gold); color: #1a1208; }
+.pf-eis-anzahl button:disabled { opacity: 0.35; }
+.pf-eis-hint { margin: 0; text-align: center; font-size: 12px; color: rgba(255, 255, 255, 0.6); }

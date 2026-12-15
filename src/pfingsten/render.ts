@@ -192,6 +192,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
           const frame = a.moving ? (Math.floor(a.anim / 140) % 2 ? 1 : 2) : 0;
           drawSprite(avatarSprite(a.look, a.dir, frame, a.drinking > 0), a.x, a.y);
         }
+        if (a.fx.eis && a.fx.eis > now && a.eisKugeln?.length) drawEis(ctx, sx(a.x), sy(a.y), ps, a.dir, a.eisKugeln);
         if (a.fx.vape && a.fx.vape > now) drawVapeFog(ctx, sx(a.x), sy(a.y), tile, t, (a.fx.vape - now) / 1000, a.id);
       },
     });
@@ -688,4 +689,25 @@ function drawGildeuhr(ctx: CanvasRenderingContext2D, X: number, Y: number, p: nu
   ctx.moveTo(X, Y - 45 * p);
   ctx.lineTo(X + Math.sin(a / 12) * 2 * p, Y - 45 * p - Math.cos(a / 12) * 2 * p);
   ctx.stroke();
+}
+
+/** Eiswaffel in der Hand, Kugeln übereinander. */
+function drawEis(ctx: CanvasRenderingContext2D, X: number, Y: number, ps: number, dir: number, kugeln: string[]) {
+  if (dir === 3) return; // von hinten sieht man es nicht
+  const hx = X + (dir === 1 ? -9 : 9) * ps;
+  const hy = Y - 22 * ps;
+  ctx.fillStyle = '#d9a35a';
+  ctx.beginPath();
+  ctx.moveTo(hx - 3 * ps, hy);
+  ctx.lineTo(hx + 3 * ps, hy);
+  ctx.lineTo(hx, hy + 7 * ps);
+  ctx.fill();
+  kugeln.forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(hx + (i % 2 ? 0.6 : -0.6) * ps, hy - 1.5 * ps - i * 3.2 * ps, 3.2 * ps, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(hx - 1.6 * ps, hy - 3.2 * ps - i * 3.2 * ps, 1.2 * ps, 1.2 * ps);
+  });
 }

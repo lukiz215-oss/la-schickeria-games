@@ -30,7 +30,8 @@ export const RULES = {
   pegelStep: 0.06, // je weiteres Bier etwas mehr
   pegelMax: 0.5, // spielbar bleiben
   eisPerKugel: 1, // Taler
-  eisMsPerKugel: 10000, // so lange kein Pegel-Schwanken je Kugel
+  eisMsPerKugel: 5000, // so lange trägt man das Eis (und schwankt nicht) je Kugel
+  eisMax: 8, // Kugeln
   patrolSpeed: 2.3,
   patrolCount: 2,
   caughtCooldown: 6000,
@@ -155,6 +156,8 @@ export interface Actor {
   /** Schickeria-Taler */
   taler: number;
   fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose' | 'vape' | 'dance' | 'pegel' | 'eis', number>>; // läuft ab um (Zeit)
+  /** Farben der Eiskugeln, solange man ein Eis trägt */
+  eisKugeln?: string[];
   peeUntil: number;
   caughtUntil: number;
   doorCooldown: number;
@@ -216,7 +219,7 @@ export class Game {
       const s = this.smooth.get(id);
       const x = s && s.m === p.m ? s.x : p.x;
       const y = s && s.m === p.m ? s.y : p.y;
-      out.push({ ...mkActor(id, p.n, p.l, p.m, x, y), dir: p.d, moving: !!p.mv, anim: s?.anim ?? 0, beers: p.b, drinking: p.h ? 1 : 0, fx: { ...(p.v ? { vape: p.v } : {}), ...(p.dn ? { dance: Number.MAX_SAFE_INTEGER } : {}) }, remote: true });
+      out.push({ ...mkActor(id, p.n, p.l, p.m, x, y), dir: p.d, moving: !!p.mv, anim: s?.anim ?? 0, beers: p.b, drinking: p.h ? 1 : 0, fx: { ...(p.v ? { vape: p.v } : {}), ...(p.dn ? { dance: Number.MAX_SAFE_INTEGER } : {}), ...(p.ei ? { eis: p.ei } : {}) }, eisKugeln: p.ek ? p.ek.split(',') : undefined, remote: true });
     }
     return out;
   }
@@ -280,6 +283,10 @@ export class Game {
     if (c.with) msg.li = this.lastInput;
     if (s.fx.vape && s.fx.vape > now) msg.v = s.fx.vape;
     if (s.fx.dance) msg.dn = 1;
+    if (s.fx.eis && s.fx.eis > now && s.eisKugeln) {
+      msg.ei = s.fx.eis;
+      msg.ek = s.eisKugeln.join(',');
+    }
     this.net.push(msg);
   }
 
@@ -907,14 +914,17 @@ export class Game {
   }
 
   /** Eis kaufen: 1 Taler pro Kugel. Eis kühlt den Kopf, solange es hält schwankt nichts. */
-  buyIce(kugeln: number): string {
+  buyIce(farben: string[]): string {
     const a = this.self;
+    const kugeln = farben.length;
+    if (kugeln > RULES.eisMax) return `Höchstens ${RULES.eisMax} Kugeln`;
     const price = kugeln * RULES.eisPerKugel;
     if (kugeln < 1) return 'Erst eine Sorte aussuchen';
     if (a.taler < price) return 'Zu wenig Taler';
     a.taler -= price;
     a.fx.eis = this.now() + kugeln * RULES.eisMsPerKugel;
-    this.toast(`${kugeln} ${kugeln === 1 ? 'Kugel' : 'Kugeln'} Eis`, `Kühlt den Kopf: ${Math.round((kugeln * RULES.eisMsPerKugel) / 1000)} Sekunden kein Schwanken`, '🍦');
+    a.eisKugeln = farben;
+    this.toast(`${kugeln} ${kugeln === 1 ? 'Kugel' : 'Kugeln'} Eis`, `${Math.round((kugeln * RULES.eisMsPerKugel) / 1000)} Sekunden Eis in der Hand, so lange schwankt nichts`, '🍦');
     return '';
   }
 
