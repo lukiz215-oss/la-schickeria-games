@@ -54,7 +54,7 @@ export const RULES = {
 /** Preise in Schickeria-Talern */
 export const PRICES: Record<ItemKind, number> = { bier: 4, kurzer: 5, wasser: 2, cola: 2, fanta: 2, alster: 3, fisch: 5, gyros: 8, pommes: 4, mett: 4, charly: 15, runde: 20, vape: 8 };
 
-export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen' | 'spuelen' | 'fischjob' | 'werfen' | 'cocktail' | 'wein' | 'eis';
+export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen' | 'spuelen' | 'fischjob' | 'werfen' | 'cocktail' | 'wein' | 'eis' | 'gildeuhr';
 export interface Station {
   id: string;
   game: StationGame;
@@ -69,6 +69,7 @@ export const SPOTS: { id: string; game: StationGame; name: string; map: MapId; x
   { id: 'cocktail', game: 'cocktail', name: '🍸 Cocktailbar', map: 'zelt', x: 15.5, y: 4.5, cost: 0 },
   { id: 'wein', game: 'wein', name: '🍷 Weinbar', map: 'zelt', x: 4.5, y: 14.5, cost: 0 },
   { id: 'werfen', game: 'werfen', name: '🍾 Wurfecke', map: 'zelt', x: 7, y: 17.4, cost: 3 },
+  { id: 'gildeuhr', game: 'gildeuhr', name: '⏰ Gildeuhr', map: 'stadt', x: 13.8, y: 57.2, cost: 0 },
 ];
 
 /** Getränkekarten für Cocktail- und Weinbar. */

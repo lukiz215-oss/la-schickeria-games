@@ -196,6 +196,8 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
       },
     });
   }
+  // Gildeuhr am Straßenrand südlich vom alten Rathaus
+  if (outside) list.push({ y: GILDEUHR.y, draw: () => drawGildeuhr(ctx, sx(GILDEUHR.x), sy(GILDEUHR.y), tile / 16, t) });
   if (outside) for (const p of g.patrols(now)) list.push({ y: p.y, draw: () => drawSprite(npcSprite('ordnung', p.dir, Math.floor(t / 160) % 2 ? 1 : 2), p.x, p.y) });
   if (outside) {
     // Band auf der Bühne
@@ -633,4 +635,57 @@ function zeltBars(ctx: CanvasRenderingContext2D, sx: (x: number) => number, sy: 
   ctx.fillStyle = '#ff9be0';
   ctx.font = `700 ${Math.round(tile * 0.34)}px Georgia, serif`;
   ctx.fillText('Cocktailbar', sx(16), sy(1.83));
+}
+
+/** Standort der Gildeuhr (Fußpunkt, Kacheln). */
+export const GILDEUHR = { x: 14.15, y: 56.75 };
+
+/** Gildeuhr in der Stadt: Granitturm, Uhr, drei Bogenfenster, Spitzbogen mit Trommler. */
+function drawGildeuhr(ctx: CanvasRenderingContext2D, X: number, Y: number, p: number, t: number) {
+  const R = (x: number, y: number, w: number, h: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(X + x * p), Math.round(Y + y * p), Math.ceil(w * p), Math.ceil(h * p));
+  };
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(X, Y, 10 * p, 3 * p, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const g = '#a8968c';
+  const gd = '#8a786f';
+  R(-9, -10, 18, 10, gd); // Sockel
+  R(-9, -10, 18, 2, g);
+  R(-7, -34, 14, 24, g); // Schaft
+  R(-7, -34, 2, 24, '#b8a79d');
+  R(-3, -22, 6, 12, '#3a3230'); // Spitzbogen innen
+  R(-2, -24, 4, 2, '#3a3230');
+  R(-1, -21, 2, 2, '#2a2222'); // Trommler mit Zylinder
+  R(-1, -23, 2, 1, '#111');
+  R(-1.5, -19, 3, 6, '#3d3a36');
+  R(-1.5, -16, 3, 2, '#7a5a3a');
+  R(-6, -13, 12, 3, gd); // Tafel
+  R(-5, -40, 10, 6, g); // Kopf
+  R(-4, -38.5, 2, 2, '#2a2222');
+  R(-1, -38.5, 2, 2, '#2a2222');
+  R(2, -38.5, 2, 2, '#2a2222');
+  R(-6, -50, 12, 10, g);
+  R(-3, -54, 6, 4, g);
+  // Uhr
+  ctx.fillStyle = '#2a2420';
+  ctx.beginPath();
+  ctx.arc(X, Y - 45 * p, 5 * p, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f4efe6';
+  ctx.beginPath();
+  ctx.arc(X, Y - 45 * p, 4 * p, 0, Math.PI * 2);
+  ctx.fill();
+  // Zeiger laufen rückwärts
+  ctx.strokeStyle = '#111';
+  ctx.lineWidth = Math.max(1, p * 0.8);
+  const a = -(t / 60000) * Math.PI * 2;
+  ctx.beginPath();
+  ctx.moveTo(X, Y - 45 * p);
+  ctx.lineTo(X + Math.sin(a) * 3.2 * p, Y - 45 * p - Math.cos(a) * 3.2 * p);
+  ctx.moveTo(X, Y - 45 * p);
+  ctx.lineTo(X + Math.sin(a / 12) * 2 * p, Y - 45 * p - Math.cos(a / 12) * 2 * p);
+  ctx.stroke();
 }

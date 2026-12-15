@@ -1,3 +1,4 @@
+import { GildeuhrView } from './Gildeuhr';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS, SPR_H, SPR_W } from './art';
 import { type Drink, Game, ITEM_INFO, MENUS, PRICES, RULES, type Station } from './engine';
@@ -652,8 +653,9 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
           {playing && (playing.game === 'cocktail' || playing.game === 'wein') && (
             <DrinkMenu menu={playing.game} taler={hud.taler} onOrder={(d) => gameRef.current!.order(d)} onClose={() => setPlaying(null)} />
           )}
+          {playing && playing.game === 'gildeuhr' && <GildeuhrView onClose={() => setPlaying(null)} />}
           {playing && playing.game === 'eis' && <EisMenu taler={hud.taler} onBuy={(n) => gameRef.current!.buyIce(n)} onClose={() => setPlaying(null)} />}
-          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && (
+          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && playing.game !== 'gildeuhr' && (
             <MiniGame
               game={playing.game}
               onDone={(won, amount) => {
@@ -863,6 +865,7 @@ const STATION_LABEL: Record<Station['game'], string> = {
   cocktail: '🍸 Cocktails bestellen',
   wein: '🍷 Wein bestellen',
   eis: '🍦 Eis kaufen',
+  gildeuhr: '⏰ Gildeuhr angucken',
 };
 
 const EIS_SORTEN = [
