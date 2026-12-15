@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS, SPR_H, SPR_W } from './art';
 import { type Drink, Game, ITEM_INFO, MENUS, PRICES, RULES, type Station } from './engine';
 import { DEFAULT_STADT, MAPS, NIETEN, setStadt } from './map';
-import { isCustomMapActive, loadCustomMap, setCustomMapActive } from './custom-map';
 import { FireNet, LocalNet, type Net } from './net';
 import { render, renderOverview, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from './render';
 import { type Bubble, talkRoomAt, Voice } from './voice';
@@ -65,8 +64,8 @@ export function Pfingsten() {
         localStorage.setItem(KEY, JSON.stringify(p));
       }}
       onStart={(net, bots) => {
-        // Welche Stadtkarte gilt: die der Online-Welt, sonst die eigene (falls aktiv), sonst die Standardkarte
-        const map = net.online ? (net as FireNet).map : loadCustomMap(true);
+        // Online-Welten bringen ihre Karte mit, sonst gilt die Standardkarte
+        const map = net.online ? (net as FireNet).map : null;
         setStadt(map ?? DEFAULT_STADT);
         setMode({ kind: 'game', net, bots });
       }}
@@ -97,8 +96,6 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [tick, setTick] = useState(0);
-  const hasCustom = !!loadCustomMap();
-  const [custom, setCustom] = useState(isCustomMapActive);
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 220);
     return () => clearInterval(id);
@@ -152,7 +149,7 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
         <button class="btn gold" disabled={!ok || busy} onClick={() => onStart(new LocalNet(), 4)}>
           Probewelt mit Bots
         </button>
-        <button class="btn grey" disabled={!ok || busy} onClick={() => online(() => FireNet.create(loadCustomMap(true)))}>
+        <button class="btn grey" disabled={!ok || busy} onClick={() => online(() => FireNet.create(null))}>
           Welt eröffnen (mit Freunden)
         </button>
         <div class="pf-join">
@@ -164,38 +161,9 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
         {err && <p class="error">{err}</p>}
       </div>
 
-      <div class="card pf-mapcard">
-        <div class="pf-row">
-          <span class="label">Karte</span>
-          <a class="btn grey small" href="#/gildehausen/editor">
-            Karteneditor
-          </a>
-        </div>
-        {hasCustom ? (
-          <div class="pf-seg">
-            <button
-              class={!custom ? 'on' : ''}
-              onClick={() => {
-                setCustomMapActive(false);
-                setCustom(false);
-              }}
-            >
-              Standardkarte
-            </button>
-            <button
-              class={custom ? 'on' : ''}
-              onClick={() => {
-                setCustomMapActive(true);
-                setCustom(true);
-              }}
-            >
-              Meine Karte
-            </button>
-          </div>
-        ) : (
-          <p class="hint">Im Editor kannst du die Stadt selbst bauen und dein Satellitenbild als Vorlage nutzen.</p>
-        )}
-        <p class="hint">Wer eine Welt eröffnet, gibt seine Karte an alle Mitspieler weiter.</p>
+      <div class="card pf-help">
+        <span class="label">So geht's</span>
+        <HowTo />
       </div>
 
       <div class="card pf-help">
@@ -271,6 +239,32 @@ const where: Record<keyof typeof ITEM_INFO, string> = {
   vape: 'Am Automaten in der Brasserie, auf dem Markt und im Festzelt.',
 };
 
+/** Kurzanleitung: im Menü und als Infobox im Spiel. */
+function HowTo() {
+  return (
+    <>
+      <p>
+        <b>👆 Laufen</b> Finger irgendwo auf die Karte legen und in die Richtung ziehen, in die du willst. Der Punkt, an dem du aufsetzt, ist die Mitte des Steuerknüppels: je weiter du ziehst, desto schneller. Loslassen heißt stehen bleiben. Am Laptop geht es mit den Pfeiltasten oder W A S D.
+      </p>
+      <p>
+        <b>🚪 Rein und raus</b> Einfach durch eine Tür laufen. Aus einem Lokal kommst du durch dieselbe Tür wieder hinaus.
+      </p>
+      <p>
+        <b>🍺 Sachen nehmen</b> Getränke und Essen nimmst du, indem du darüberläufst und unten auf den Knopf tippst. An Tresen, Buden, Jobs und Automaten erscheint unten ein Knopf, sobald du davorstehst.
+      </p>
+      <p>
+        <b>🔍 Knöpfe links</b> ＋ und － zoomen, 🍻 schmeißt eine Runde, 🗺️ zeigt die ganze Stadt, 🔊 schaltet die Musik, ❔ öffnet diese Hilfe.
+      </p>
+      <p>
+        <b>🎥 Video</b> In einer Online-Welt siehst und hörst du die anderen, sobald ihr nah beieinander steht. Die Musik wird dann leiser. Im Nebenraum der Brasserie hören sich alle im Raum.
+      </p>
+      <p>
+        <b>⭐ Ziel</b> Oben siehst du Biere, Taler und Gildepunkte. Wer am Ende die meisten Biere hat, gewinnt die Runde; die meisten Punkte machen dich zum Gildekönig.
+      </p>
+    </>
+  );
+}
+
 function Swatches({ label, colors, value, onPick }: { label: string; colors: string[]; value: number; onPick: (i: number) => void }) {
   return (
     <div class="pf-row">
@@ -342,6 +336,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
   const marchRef = useRef<March>(new March());
   const songRef = useRef<RoomMusic>(new RoomMusic());
   const [muted, setMuted] = useState(marchRef.current.muted);
+  const [howto, setHowto] = useState(() => localStorage.getItem('gildehausen-howto') !== '1');
   const setZoom = (z: number) => {
     const v = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(z * 100) / 100));
     zoomRef.current = v;
@@ -461,6 +456,10 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
         const near = Math.max(0, 1 - pd / PARADE_RULES.hearRadius);
         marchRef.current.setVolume(game.self.map === 'stadt' ? near * near : 0);
         songRef.current.set(game.self.map, marchRef.current.muted, (game.self.fx.vape ?? 0) > game.now());
+        // Im Video-Gespräch Musik leiser drehen, damit man sich versteht
+        const duck = voiceRef.current?.inCall ? RULES.musicInCall : 1;
+        marchRef.current.duck(duck);
+        songRef.current.duck(duck);
         // Video-Chat: Abstände zu den anderen im selben Raum
         const v = voiceRef.current;
         if (v?.room) {
@@ -604,6 +603,9 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
             <button class={overview ? 'on' : ''} onClick={() => setOverview(!overview)} aria-label="Übersichtskarte">
               🗺️
             </button>
+            <button class={howto ? 'on' : ''} onClick={() => setHowto(!howto)} aria-label="Hilfe">
+              ❔
+            </button>
             <button
               onClick={() => {
                 marchRef.current.unlock();
@@ -617,6 +619,23 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
             </button>
           </div>
           {overview && <div class="pf-overview-hint">Übersicht · Tippen schließt</div>}
+          {howto && (
+            <div class="pf-howto" onPointerDown={(e) => e.stopPropagation()}>
+              <div class="pf-howto-box">
+                <span class="label">So geht's</span>
+                <HowTo />
+                <button
+                  class="btn gold"
+                  onClick={() => {
+                    localStorage.setItem('gildehausen-howto', '1');
+                    setHowto(false);
+                  }}
+                >
+                  Los geht's
+                </button>
+              </div>
+            </div>
+          )}
           {!playing && hud.stations.length > 0 && (
             <div class="pf-booth">
               {hud.stations.map((st) =>

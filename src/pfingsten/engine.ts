@@ -24,6 +24,7 @@ export const RULES = {
   charlyFactor: 0.4, // Trinkzeit mit Charly
   mettMs: 60000,
   rundeRadius: 5, // draußen: so weit reicht eine Runde, drinnen bekommt der ganze Raum
+  musicInCall: 0.3, // Musiklautstärke im Video-Gespräch (Anteil)
   rundePerHead: 4, // Runde schmeißen: Taler pro Person (inkl. einem selbst)
   rundeCooldown: 60000,
   pegelFrom: 5, // ab so vielen Bieren wird die Steuerung wackelig
