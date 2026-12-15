@@ -4,11 +4,11 @@ import { useRoute } from './router';
 import { Host } from './views/Host';
 import { Play } from './views/Play';
 import { Screen } from './views/Screen';
+import { Kalender } from './kalender/Kalender';
 import './style.css';
 
 const Saufomat = lazy(() => import('./saufomat/Saufomat').then((m) => ({ default: m.Saufomat })));
 const Pfingsten = lazy(() => import('./pfingsten/Pfingsten').then((m) => ({ default: m.Pfingsten })));
-const Editor = lazy(() => import('./pfingsten/Editor').then((m) => ({ default: m.Editor })));
 const Demo = lazy(() => import('./demo/Demo').then((m) => ({ default: m.Demo })));
 
 /** Fängt Darstellungsfehler ab, damit ein Fehler nie den ganzen Bildschirm leer lässt; nach kurzer Zeit wird neu gezeichnet. */
@@ -25,39 +25,20 @@ class Guard extends Component<{ children: ComponentChildren }, { err: boolean; n
   }
 }
 
-function App() {
-  const route = useRoute();
-  switch (route.view) {
-    case 'host':
-      return <Host />;
-    case 'play':
-      return <Play code={route.code} />;
-    case 'screen':
-      return <Screen code={route.code} />;
-    case 'demo':
-      return <Suspense fallback={<main class="screen"><p class="hint">Demo lädt …</p></main>}><Demo /></Suspense>;
-    case 'saufomat':
-      return <Suspense fallback={<main class="screen"><p class="hint">Saufomat lädt …</p></main>}><Saufomat /></Suspense>;
-    case 'editor':
-      return <Suspense fallback={<main class="screen"><p class="hint">Editor lädt …</p></main>}><Editor /></Suspense>;
-    case 'pfingsten':
-      return <Suspense fallback={<main class="screen"><p class="hint">Gildehausen lädt …</p></main>}><Pfingsten /></Suspense>;
-    default:
-      return (
-        <main class="screen home">
-          <img class="logo" src="./logo.png" alt="La Schickeria Games" />
-          <div class="home-actions">
-            <a class="btn gold" href="#/play">Mitspielen</a>
-            <a class="btn grey" href="#/host">Spiel anlegen</a>
-            <a class="btn grey" href="#/screen">Big Screen</a>
-          </div>
-          <a class="demo-teaser" href="#/demo">
-            <span class="demo-play">▶</span>
-            <span>
-              <strong>Demo ansehen</strong>
-              <small>So läuft ein Abend: Spiele, Glücksrad, Finale</small>
-            </span>
-          </a>
+function Home({ tab }: { tab: 'spiele' | 'kalender' }) {
+  return (
+    <main class="screen home">
+      <img class="logo" src="./logo.png" alt="La Schickeria Games" />
+      <nav class="segmented home-tabs">
+        <a class={tab === 'spiele' ? 'on' : ''} href="#/">
+          🎲 Spiele
+        </a>
+        <a class={tab === 'kalender' ? 'on' : ''} href="#/kalender">
+          📅 Kalender
+        </a>
+      </nav>
+      {tab === 'spiele' ? (
+        <>
           <a class="demo-teaser saufomat-teaser" href="#/saufomat">
             <span class="demo-play">🎅</span>
             <span>
@@ -72,8 +53,33 @@ function App() {
               <small>Gildefest-Stadtspiel: lauf durch Wildeshausen und sammel Biere</small>
             </span>
           </a>
-        </main>
-      );
+        </>
+      ) : (
+        <Kalender />
+      )}
+    </main>
+  );
+}
+
+function App() {
+  const route = useRoute();
+  switch (route.view) {
+    case 'host':
+      return <Host />;
+    case 'play':
+      return <Play code={route.code} />;
+    case 'screen':
+      return <Screen code={route.code} />;
+    case 'demo':
+      return <Suspense fallback={<main class="screen"><p class="hint">Demo lädt …</p></main>}><Demo /></Suspense>;
+    case 'saufomat':
+      return <Suspense fallback={<main class="screen"><p class="hint">Saufomat lädt …</p></main>}><Saufomat /></Suspense>;
+    case 'pfingsten':
+      return <Suspense fallback={<main class="screen"><p class="hint">Gildehausen lädt …</p></main>}><Pfingsten /></Suspense>;
+    case 'kalender':
+      return <Home tab="kalender" />;
+    default:
+      return <Home tab="spiele" />;
   }
 }
 

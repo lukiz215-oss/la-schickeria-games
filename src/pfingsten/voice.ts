@@ -102,6 +102,11 @@ export class Voice {
     if (dirty) this.onChange?.();
   }
 
+  /** Gerade mit jemandem im Gespräch (mindestens ein anderer in Hörweite). */
+  get inCall() {
+    return !!this.room && this.near.size > 0;
+  }
+
   bubbles(): Bubble[] {
     const room = this.room;
     if (!room) return [];

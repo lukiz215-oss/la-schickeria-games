@@ -123,7 +123,7 @@ export function hash(x: number, y: number, s = 0) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Stadtkarte: kommt als Daten (stadt.json oder aus dem Karteneditor)   */
+/* Stadtkarte: kommt als Daten (stadt.json)   */
 /* ------------------------------------------------------------------ */
 
 export interface StadtItem {

@@ -23,6 +23,14 @@ const LOOP = MELODY.reduce((a, [, l]) => a + l, 0); // Achtel je Durchgang
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
 export class March {
+  /** Leiser während eines Video-Gesprächs (1 = normal). */
+  duckFactor = 1;
+  duck(f: number) {
+    if (f === this.duckFactor) return;
+    this.duckFactor = f;
+    this.setVolume(this.vol);
+  }
+
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
@@ -62,7 +70,7 @@ export class March {
     this.vol = v;
     const ctx = this.ctx;
     if (!ctx || !this.master) return;
-    const target = this.muted ? 0 : v * 0.55;
+    const target = this.muted ? 0 : v * 0.55 * this.duckFactor;
     this.master.gain.setTargetAtTime(target, ctx.currentTime, 0.25);
     if (target > 0 && !this.timer) {
       this.next = ctx.currentTime + 0.05;
@@ -186,7 +194,15 @@ export class RoomMusic {
   private primed = false;
   private room = '';
   private idx: Record<string, number> = {};
+  private duckFactor = 1;
   muted = false;
+
+  /** Leiser während eines Video-Gesprächs (1 = normal). */
+  duck(f: number) {
+    if (f === this.duckFactor) return;
+    this.duckFactor = f;
+    if (this.audio) this.audio.volume = 0.7 * f;
+  }
 
   private el() {
     if (!this.audio) {
@@ -240,7 +256,7 @@ export class RoomMusic {
     const a = this.el();
     if (ROOM_SONGS[room] && !muted) {
       if (changed || !a.src.includes('/musik/')) this.load(a);
-      a.volume = 0.7;
+      a.volume = 0.7 * this.duckFactor;
       a.play().catch(() => undefined);
     } else a.pause();
   }

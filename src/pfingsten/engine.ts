@@ -24,6 +24,7 @@ export const RULES = {
   charlyFactor: 0.4, // Trinkzeit mit Charly
   mettMs: 60000,
   rundeRadius: 5, // draußen: so weit reicht eine Runde, drinnen bekommt der ganze Raum
+  musicInCall: 0.3, // Musiklautstärke im Video-Gespräch (Anteil)
   rundePerHead: 4, // Runde schmeißen: Taler pro Person (inkl. einem selbst)
   rundeCooldown: 60000,
   pegelFrom: 5, // ab so vielen Bieren wird die Steuerung wackelig
@@ -33,6 +34,7 @@ export const RULES = {
   eisMsPerKugel: 5000, // so lange trägt man das Eis (und schwankt nicht) je Kugel
   eisMax: 8, // Kugeln
   // Gildepunkte je Runde
+  ptBier: 5, // jedes gezählte Bier bringt so viele Gildepunkte
   ptMinigame: 10, // gewonnenes Spiel, Job oder Automat
   ptWalkTiles: 20, // je so viele Kacheln gelaufen: 1 Punkt
   ptRundePerHead: 5, // spendieren: je Mittrinker
@@ -199,6 +201,9 @@ export type RoundPhase = 'free' | 'countdown' | 'running' | 'ended';
 const BOT_NAMES = ['Hinni', 'Gesche', 'Kalle', 'Meike', 'Fietje', 'Swantje'];
 
 let toastId = 0;
+
+/** Gildepunkte gesamt: gesammelte Punkte plus Punkte für jedes Bier. Danach wird der Gildekönig bestimmt. */
+export const score = (a: { points: number; beers: number }) => a.points + a.beers * RULES.ptBier;
 
 export class Game {
   self: Actor;
@@ -533,8 +538,8 @@ export class Game {
   private snapshotStandings() {
     const all = [this.self, ...this.bots, ...this.remoteActors()];
     this.standings = all
-      .map((a) => ({ id: a.id, name: a.name, look: a.look, beers: a.beers, points: a.points, me: a === this.self }))
-      .sort((a, b) => b.beers - a.beers);
+      .map((a) => ({ id: a.id, name: a.name, look: a.look, beers: a.beers, points: score(a), me: a === this.self }))
+      .sort((a, b) => b.points - a.points || b.beers - a.beers);
   }
 
   private counts() {
