@@ -212,3 +212,13 @@
 .pf-howto-box b { color: #fff; }
 .pf-howto-box .btn { margin-top: 6px; }
 .pf-ranking li small { color: var(--text-2); margin-right: 12px; }
+
+/* Offene Welten und Teilnahme-Anfragen */
+.pf-worlds { text-align: left; gap: 10px; }
+.pf-world { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pf-world span { display: flex; flex-direction: column; }
+.pf-world small { color: var(--text-2); font-size: 13px; }
+.pf-world .btn.small { width: auto; padding: 8px 14px; flex: none; }
+.pf-joinreq { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 110px); z-index: 20; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: rgba(0, 0, 0, 0.8); border: 1px solid var(--gold); border-radius: 18px; padding: 10px; font-size: 14px; width: max-content; max-width: calc(100vw - 24px); }
+.pf-joinreq > span { flex-basis: 100%; text-align: center; }
+.pf-joinreq .btn.small { width: auto; padding: 8px 14px; }
