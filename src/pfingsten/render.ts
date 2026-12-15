@@ -198,6 +198,9 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
     });
   }
   // Gildeuhr am Straßenrand südlich vom alten Rathaus
+  if (outside)
+    for (const sp of SPOTS)
+      if (sp.game === 'box' && sp.map === 'stadt') list.push({ y: sp.y + 0.3, draw: () => drawBoxautomat(ctx, sx(sp.x), sy(sp.y + 0.3), tile / 16, g.boxBoard()[0]?.score ?? 0, t) });
   if (outside) list.push({ y: GILDEUHR.y, draw: () => drawGildeuhr(ctx, sx(GILDEUHR.x), sy(GILDEUHR.y), tile / 16, t) });
   if (outside) for (const p of g.patrols(now)) list.push({ y: p.y, draw: () => drawSprite(npcSprite('ordnung', p.dir, Math.floor(t / 160) % 2 ? 1 : 2), p.x, p.y) });
   if (outside) {
@@ -710,4 +713,38 @@ function drawEis(ctx: CanvasRenderingContext2D, X: number, Y: number, ps: number
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.fillRect(hx - 1.6 * ps, hy - 3.2 * ps - i * 3.2 * ps, 1.2 * ps, 1.2 * ps);
   });
+}
+
+/** Boxautomat am Straßenrand: roter Kasten, Leuchtanzeige mit dem Rundenrekord, Boxball. */
+function drawBoxautomat(ctx: CanvasRenderingContext2D, X: number, Y: number, p: number, best: number, t: number) {
+  const R = (x: number, y: number, w: number, h: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(X + x * p), Math.round(Y + y * p), Math.ceil(w * p), Math.ceil(h * p));
+  };
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(X, Y, 8 * p, 2.5 * p, 0, 0, Math.PI * 2);
+  ctx.fill();
+  R(-6, -30, 12, 30, '#c8102e');
+  R(-6, -30, 2, 30, '#e8384e');
+  R(-6, -2, 12, 2, '#6a0816');
+  R(-5, -28, 10, 6, '#0a0203');
+  ctx.fillStyle = best ? '#ff3b3b' : '#5a1a1e';
+  ctx.font = `900 ${Math.max(5, 5 * p)}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(best).padStart(3, '0'), X, Y - 25 * p);
+  R(-4, -20, 8, 2, '#ffd23f');
+  // Boxball am Arm, wippt leicht
+  const bob = Math.sin(t / 400) * 0.6;
+  R(4, -17, 4, 2, '#888');
+  ctx.fillStyle = '#7a1a10';
+  ctx.beginPath();
+  ctx.arc(X + 9 * p, Y + (-15 + bob) * p, 3.4 * p, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.beginPath();
+  ctx.arc(X + 8 * p, Y + (-16.2 + bob) * p, 1 * p, 0, Math.PI * 2);
+  ctx.fill();
+  R(-4, -10, 8, 3, '#f4f1ea');
 }

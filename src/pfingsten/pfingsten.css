@@ -217,3 +217,29 @@
 .pf-eis-anzahl button.on { background: var(--gold); color: #1a1208; }
 .pf-eis-anzahl button:disabled { opacity: 0.35; }
 .pf-eis-hint { margin: 0; text-align: center; font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+
+/* Boxautomat */
+.pf-box { width: min(92vw, 380px); max-height: 92vh; overflow: auto; background: linear-gradient(170deg, #3a0d10, #140608); border: 2px solid #c8102e; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: stretch; box-shadow: 0 10px 40px rgba(200, 16, 46, 0.35); }
+.pf-box header { display: flex; justify-content: space-between; align-items: center; }
+.pf-box header b { font-size: 20px; }
+.pf-box-x { border: 0; background: rgba(255, 255, 255, 0.12); color: #fff; border-radius: 50%; width: 32px; height: 32px; cursor: pointer; }
+.pf-box-display { align-self: center; font-family: 'Courier New', monospace; font-weight: 900; font-size: 64px; letter-spacing: 6px; color: #ff3b3b; background: #0a0203; border-radius: 10px; padding: 4px 18px; text-shadow: 0 0 12px rgba(255, 59, 59, 0.8); font-variant-numeric: tabular-nums; }
+.pf-box-display.win { color: #ffd23f; text-shadow: 0 0 16px rgba(255, 210, 63, 0.9); }
+.pf-box-meter { position: relative; align-self: center; width: 46px; height: 150px; background: #0a0203; border-radius: 10px; border: 2px solid #5a1a1e; overflow: hidden; }
+.pf-box-meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, #2fbf4a, #ffd23f 60%, #ff3b3b); }
+.pf-box-meter span { position: absolute; left: -2px; right: -2px; height: 2px; background: #fff; }
+.pf-box-punch { align-self: center; border: 0; border-radius: 999px; padding: 14px 34px; font-size: 22px; font-weight: 900; background: #c8102e; color: #fff; cursor: pointer; box-shadow: 0 4px 0 #6a0816; touch-action: manipulation; }
+.pf-box-punch:active { transform: translateY(3px); box-shadow: 0 1px 0 #6a0816; }
+.pf-box-hint { margin: 0; text-align: center; color: rgba(255, 255, 255, 0.75); font-size: 13px; }
+.pf-box-board { background: rgba(0, 0, 0, 0.35); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.pf-box-board ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pf-box-board li { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.pf-box-board li.me { color: var(--gold); }
+.pf-box-board small { color: rgba(255, 255, 255, 0.6); }
+
+/* Gildepunkte */
+.pf-points { position: relative; }
+.pf-points em { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-style: normal; font-weight: 900; font-size: 13px; color: #7dff9a; text-shadow: 0 1px 2px #000; animation: pf-pop 0.25s ease-out; white-space: nowrap; }
+.pf-points em.minus { color: #ff6b6b; }
+.pf-board small { margin-left: 6px; opacity: 0.75; font-size: 11px; }
+.pf-gilde-king { margin: 0; color: var(--gold); }
