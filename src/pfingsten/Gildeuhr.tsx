@@ -68,9 +68,19 @@ export function GildeuhrView({ onClose }: { onClose: () => void }) {
           <rect x="70" y="180" width="160" height="2" fill="#7d6c64" />
           <rect x="70" y="250" width="160" height="2" fill="#7d6c64" />
           {/* drei Rundbogenfenster */}
-          {[122, 145, 168].map((x) => (
-            <path key={x} d={`M${x} 172 v-12 a5 6 0 0 1 10 0 v12 z`} fill="#3a3230" />
-          ))}
+          {/* drei Rundbogenfenster: darin steht der Countdown, eine Ziffer pro Fenster */}
+          {String(Math.min(days, 999)).padStart(3, '0').split('').map((z, i) => {
+            const x = 117 + i * 24;
+            return (
+              <g key={i}>
+                <path d={`M${x} 178 v-20 a9 10 0 0 1 18 0 v20 z`} fill="#2a2420" />
+                <path d={`M${x + 2} 176 v-18 a7 8 0 0 1 14 0 v18 z`} fill="#f4efe6" />
+                <text x={x + 9} y={172} text-anchor="middle" font-family="Georgia, serif" font-size="15" font-weight="700" fill="#1a1208">
+                  {z}
+                </text>
+              </g>
+            );
+          })}
           {/* Uhr */}
           <circle cx="150" cy="105" r="46" fill="#2a2420" />
           <circle cx="150" cy="105" r="40" fill="#f4efe6" />
