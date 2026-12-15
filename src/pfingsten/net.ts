@@ -125,6 +125,26 @@ export class LocalNet implements Net {
 /* ------------------------------------------------------------------ */
 
 const root = (code: string, sub = '') => `pfingsten/${code}${sub ? '/' + sub : ''}`;
+const LOBBY = 'pfingstenLobby';
+/** So lange gilt eine Welt ohne Lebenszeichen noch als offen. */
+const LOBBY_FRESH = 90 * 1000;
+/** So lange wartet eine Teilnahme-Anfrage auf Antwort. */
+export const REQUEST_MS = 2 * 60 * 1000;
+
+/** Offene Welt in der Übersicht auf dem Startbildschirm. */
+export interface OpenWorld {
+  code: string;
+  n: string; // Name des Gastgebers
+  c: number; // Spieler gerade
+}
+/** Teilnahme-Anfrage an eine offene Welt; jeder in der Welt darf sie annehmen. */
+export interface JoinRequest {
+  id: string;
+  n: string;
+  at: number;
+  s: 'wait' | 'ok' | 'no';
+  by?: string;
+}
 const MAX_AGE = 12 * 3600 * 1000;
 export const MAX_PLAYERS = 5;
 
@@ -139,6 +159,9 @@ export class FireNet implements Net {
   private pending: RemotePlayer | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private joinedAt = serverNow();
+  private beat: ReturnType<typeof setInterval> | null = null;
+  /** Offene Teilnahme-Anfragen (nur wartende, nicht abgelaufene). */
+  requests: JoinRequest[] = [];
   /** Karte dieser Welt (falls der Gastgeber eine eigene aus dem Editor nutzt) */
   map: StadtData | null = null;
 
@@ -168,10 +191,85 @@ export class FireNet implements Net {
       }),
     );
     onDisconnect(p(`players/${uid}`)).remove();
+    this.unsubs.push(
+      onValue(p('requests'), (s) => {
+        const all = (s.val() ?? {}) as Record<string, Omit<JoinRequest, 'id'>>;
+        this.requests = Object.entries(all)
+          .map(([id, r]) => ({ ...r, id }))
+          .filter((r) => r.s === 'wait' && serverNow() - r.at < REQUEST_MS);
+      }),
+    );
+    // Lebenszeichen für die Übersicht offener Welten
+    const beat = () => update(ref(db, `${LOBBY}/${code}`), { c: this.others.size + 1, t: serverNow() }).catch(() => undefined);
+    setTimeout(beat, 1500);
+    this.beat = setInterval(beat, 20000);
+  }
+
+  /** Anfrage annehmen oder ablehnen; wer zuerst antwortet, entscheidet. */
+  answer(id: string, ok: boolean, by: string) {
+    this.requests = this.requests.filter((r) => r.id !== id);
+    runTransaction(ref(db, root(this.code, `requests/${id}`)), (cur: Omit<JoinRequest, 'id'> | null) => {
+      if (!cur || cur.s !== 'wait') return;
+      return { ...cur, s: ok && this.others.size + 1 < MAX_PLAYERS ? 'ok' : 'no', by };
+    }).catch(() => undefined);
+  }
+
+  /** Offene Welten beobachten (für den Startbildschirm). Gibt eine Abmeldefunktion zurück. */
+  static watchOpen(cb: (list: OpenWorld[]) => void): () => void {
+    let off: (() => void) | null = null;
+    let stopped = false;
+    ensureUid()
+      .then(() => {
+        if (stopped) return;
+        off = onValue(ref(db, LOBBY), (s) => {
+          const all = (s.val() ?? {}) as Record<string, { n?: string; c?: number; t?: number }>;
+          const now = serverNow();
+          const list: OpenWorld[] = [];
+          for (const [code, w] of Object.entries(all)) {
+            const age = now - (w.t ?? 0);
+            if (age > MAX_AGE) remove(ref(db, `${LOBBY}/${code}`)).catch(() => undefined);
+            else if (age < LOBBY_FRESH && (w.c ?? 0) > 0) list.push({ code, n: w.n || 'Gildebruder', c: w.c ?? 1 });
+          }
+          cb(list.sort((a, b) => a.code.localeCompare(b.code)));
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      stopped = true;
+      off?.();
+    };
+  }
+
+  /** Teilnahme anfragen. onStatus meldet 'ok', 'no' oder 'timeout'. Gibt eine Abbrechen-Funktion zurück. */
+  static async requestJoin(code: string, name: string, onStatus: (s: 'ok' | 'no' | 'timeout', by?: string) => void): Promise<() => void> {
+    const uid = await ensureUid();
+    const r = ref(db, root(code, `requests/${uid}`));
+    await set(r, { n: name, at: serverNow(), s: 'wait' });
+    let done = false;
+    const finish = (s: 'ok' | 'no' | 'timeout', by?: string) => {
+      if (done) return;
+      done = true;
+      off();
+      clearTimeout(timer);
+      remove(r).catch(() => undefined);
+      onStatus(s, by);
+    };
+    const off = onValue(r, (s) => {
+      const v = s.val() as Omit<JoinRequest, 'id'> | null;
+      if (v && (v.s === 'ok' || v.s === 'no')) finish(v.s, v.by);
+    });
+    const timer = setTimeout(() => finish('timeout'), REQUEST_MS);
+    return () => {
+      if (done) return;
+      done = true;
+      off();
+      clearTimeout(timer);
+      remove(r).catch(() => undefined);
+    };
   }
 
   /** Neue Welt mit freiem 4-stelligen Code. */
-  static async create(map: StadtData | null): Promise<FireNet> {
+  static async create(map: StadtData | null, hostName = ''): Promise<FireNet> {
     const uid = await ensureUid();
     for (let i = 0; i < 20; i++) {
       const code = String(Math.floor(1000 + Math.random() * 9000));
@@ -183,6 +281,8 @@ export class FireNet implements Net {
       if (!res.committed) continue;
       await remove(ref(db, root(code, 'items'))).catch(() => undefined);
       await remove(ref(db, root(code, 'events'))).catch(() => undefined);
+      await remove(ref(db, root(code, 'requests'))).catch(() => undefined);
+      await set(ref(db, `${LOBBY}/${code}`), { n: hostName.slice(0, 14), c: 1, t: serverNow() }).catch(() => undefined);
       if (map) await set(ref(db, root(code, 'map')), map);
       else await remove(ref(db, root(code, 'map'))).catch(() => undefined);
       const net = new FireNet(uid, code, meta);
@@ -247,6 +347,11 @@ export class FireNet implements Net {
   }
   close() {
     this.unsubs.forEach((u) => u());
+    if (this.beat) clearInterval(this.beat);
+    // Letzter raus: Welt aus der Übersicht nehmen
+    const lobby = ref(db, `${LOBBY}/${this.code}`);
+    if (this.others.size === 0) remove(lobby).catch(() => undefined);
+    else update(lobby, { c: this.others.size, t: serverNow() }).catch(() => undefined);
     remove(ref(db, root(this.code, `players/${this.uid}`))).catch(() => undefined);
   }
 }

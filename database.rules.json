@@ -4,10 +4,33 @@
       "$code": {
         ".read": "auth != null",
         ".write": "auth != null && (!data.child('meta').exists() || data.child('meta/host').val() === auth.uid || now - data.child('meta/createdAt').val() > 43200000)",
-        "meta":    { ".write": "auth != null && (!data.exists() || data.child('host').val() === auth.uid || now - data.child('createdAt').val() > 43200000)" },
-        "players": { "$uid": { ".write": "auth != null && $uid === auth.uid", ".validate": "newData.hasChildren(['n', 'x', 'y', 'm'])" } },
-        "items":   { "$slot": { ".write": "auth != null", ".validate": "newData.isNumber()" } },
-        "events":  { "$ev": { ".write": "auth != null && !data.exists()", ".validate": "newData.hasChildren(['type', 'from', 'at'])" } }
+        "meta": {
+          ".write": "auth != null && (!data.exists() || data.child('host').val() === auth.uid || now - data.child('createdAt').val() > 43200000)"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && $uid === auth.uid",
+            ".validate": "newData.hasChildren(['n', 'x', 'y', 'm'])"
+          }
+        },
+        "items": {
+          "$slot": {
+            ".write": "auth != null",
+            ".validate": "newData.isNumber()"
+          }
+        },
+        "events": {
+          "$ev": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.hasChildren(['type', 'from', 'at'])"
+          }
+        },
+        "requests": {
+          "$uid": {
+            ".write": "auth != null && ($uid === auth.uid || root.child('pfingsten/' + $code + '/players/' + auth.uid).exists())",
+            ".validate": "newData.hasChildren(['n', 's', 'at'])"
+          }
+        }
       }
     },
     "codes": {
@@ -24,20 +47,50 @@
           ".read": "auth != null",
           ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid) && root.child('codes/' + $code + '/hostUid').val() === auth.uid"
         },
-        "settings": { ".read": "auth != null", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
-        "plan":     { ".read": "auth != null", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
-        "state":    { ".read": "auth != null", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
-        "results":  { ".read": "auth != null", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
-        "progress": { ".read": "auth != null", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
-        "drinks":   { ".read": "auth != null", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
-        "secret":   { ".read": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
-        "log":      { ".read": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid", ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid" },
+        "settings": {
+          ".read": "auth != null",
+          ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid"
+        },
+        "plan": {
+          ".read": "auth != null",
+          ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid"
+        },
+        "state": {
+          ".read": "auth != null",
+          ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid"
+        },
+        "results": {
+          ".read": "auth != null",
+          ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid"
+        },
+        "progress": {
+          ".read": "auth != null",
+          ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid"
+        },
+        "drinks": {
+          ".read": "auth != null",
+          ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid"
+        },
+        "secret": {
+          ".read": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid",
+          ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid"
+        },
+        "log": {
+          ".read": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid",
+          ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid"
+        },
         "players": {
           ".read": "auth != null",
           "$uid": {
             ".write": "auth != null && ($uid === auth.uid || root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid)",
-            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16" },
-            "avatar": { "value": { ".validate": "newData.isString() && newData.val().length < 20000" } }
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16"
+            },
+            "avatar": {
+              "value": {
+                ".validate": "newData.isString() && newData.val().length < 20000"
+              }
+            }
           }
         },
         "teams": {
@@ -45,7 +98,9 @@
           ".write": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid",
           "$teamId": {
             ".write": "auth != null && root.child('rooms/' + $code + '/meta/status').val() === 'lobby'",
-            "score": { ".validate": "newData.isNumber() && (root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid || newData.val() === data.val() || (!data.exists() && newData.val() === 0))" }
+            "score": {
+              ".validate": "newData.isNumber() && (root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid || newData.val() === data.val() || (!data.exists() && newData.val() === 0))"
+            }
           }
         },
         "inputs": {
@@ -83,6 +138,13 @@
             }
           }
         }
+      }
+    },
+    "pfingstenLobby": {
+      ".read": "auth != null",
+      "$code": {
+        ".write": "auth != null",
+        ".validate": "newData.hasChildren(['c', 't'])"
       }
     }
   }
