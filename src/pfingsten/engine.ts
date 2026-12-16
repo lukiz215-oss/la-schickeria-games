@@ -41,11 +41,19 @@ export const RULES = {
   ptDanceMs: 5000, // je so lange getanzt: 1 Punkt
   ptParade: 20, // Spielmannszug begleitet
   ptUhr: 10, // Gildeuhr besucht (einmal pro Runde)
+  ptFriseur: 30, // Haare schneiden bei Buenos Haires
+  friseurPrice: 15,
+  friseurCooldown: 180000,
   ptNiete: -3, // Niete ausgetrunken
   ptOrdnungsamt: -10, // vom Ordnungsamt erwischt
   patrolSpeed: 2.3,
   patrolCount: 2,
   caughtCooldown: 6000,
+  richterSpeed: 1.4, // Gilderichter mit zwei Beisitzern, läuft die Streifenrunde andersherum
+  richterFine: [3, 8] as [number, number], // Geldstrafe in Talern
+  richterCage: 60000, // so lange eingesperrt, wer die Strafe nicht annimmt
+  richterCooldown: 180000, // so lange lässt der Richter einen danach in Ruhe
+  richterDecide: 20000, // so lange hat man Zeit zu antworten, sonst Käfig
   coupleNear: 2.5, // so nah muss man stehen, um sich einzuhaken
   coupleFollow: 1.3, // ab diesem Abstand läuft der Eingehakte hinterher
   coupleMax: 3, // weiter auseinander geht es nicht
@@ -66,7 +74,7 @@ export const RULES = {
 /** Preise in Schickeria-Talern */
 export const PRICES: Record<ItemKind, number> = { bier: 4, kurzer: 5, wasser: 2, cola: 2, fanta: 2, alster: 3, fisch: 5, gyros: 8, pommes: 4, mett: 4, charly: 15, runde: 20, vape: 8 };
 
-export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen' | 'spuelen' | 'fischjob' | 'werfen' | 'cocktail' | 'wein' | 'eis' | 'gildeuhr' | 'box' | 'glocken';
+export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen' | 'spuelen' | 'fischjob' | 'werfen' | 'cocktail' | 'wein' | 'eis' | 'gildeuhr' | 'box' | 'glocken' | 'friseur';
 export interface Station {
   id: string;
   game: StationGame;
@@ -83,7 +91,8 @@ export const SPOTS: { id: string; game: StationGame; name: string; map: MapId; x
   { id: 'werfen', game: 'werfen', name: '🍾 Wurfecke', map: 'zelt', x: 7, y: 17.4, cost: 3 },
   { id: 'box-brasserie', game: 'box', name: '🥊 Boxautomat', map: 'stadt', x: 10.9, y: 22.6, cost: 3 },
   { id: 'box-buden', game: 'box', name: '🥊 Boxautomat', map: 'stadt', x: 42, y: 47.9, cost: 3 },
-  { id: 'glocken', game: 'glocken', name: '🔔 Glockenspiel', map: 'stadt', x: 23.5, y: 50.4, cost: 0 },
+  { id: 'friseur', game: 'friseur', name: '✂️ Haare schneiden', map: 'friseur', x: 5, y: 4.6, cost: 15 },
+  { id: 'glocken', game: 'glocken', name: '🔔 Glockenspiel', map: 'stadt', x: 27.5, y: 52.4, cost: 0 },
   { id: 'gildeuhr', game: 'gildeuhr', name: '⏰ Gildeuhr', map: 'stadt', x: 13.8, y: 57.2, cost: 0 },
 ];
 
@@ -175,7 +184,7 @@ export interface Actor {
   bladder: number;
   /** Schickeria-Taler */
   taler: number;
-  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose' | 'vape' | 'dance' | 'pegel' | 'eis', number>>; // läuft ab um (Zeit)
+  fx: Partial<Record<'fisch' | 'gyros' | 'charly' | 'mett' | 'rose' | 'vape' | 'dance' | 'pegel' | 'eis' | 'cage', number>>; // läuft ab um (Zeit)
   /** Farben der Eiskugeln, solange man ein Eis trägt */
   eisKugeln?: string[];
   peeUntil: number;
@@ -205,6 +214,25 @@ let toastId = 0;
 /** Gildepunkte gesamt: gesammelte Punkte plus Punkte für jedes Bier. Danach wird der Gildekönig bestimmt. */
 export const score = (a: { points: number; beers: number }) => a.points + a.beers * RULES.ptBier;
 
+/** Willkürliche Beschuldigungen des Gilderichters. */
+export const CHARGES = [
+  'Zylinder nicht vorschriftsmäßig gerade getragen',
+  'Bier mit der falschen Hand gehalten',
+  'Zu laut „Prost“ gerufen',
+  'Zu leise „Prost“ gerufen',
+  'Beim Spielmannszug aus dem Takt geraten',
+  'Blume am Hut welkt',
+  'Verdacht auf Alster',
+  'Schuhe nicht geputzt',
+  'Ohne Erlaubnis gelacht',
+  'Dem Ordnungsamt zu freundlich zugewunken',
+  'Fischbrötchen ohne Zwiebeln bestellt',
+  'Die Gildeuhr nicht gegrüßt',
+  'Unerlaubtes Schunkeln',
+  'Krawatte statt Fliege',
+  'Beim Glockenspiel weggeschaut',
+];
+
 export class Game {
   self: Actor;
   bots: Actor[] = [];
@@ -222,7 +250,7 @@ export class Game {
     const sp = MAPS.stadt.spawn;
     this.self = mkActor(net.uid, profile.name, profile.look, 'stadt', sp.x, sp.y);
     for (let i = 0; i < opts.bots; i++) {
-      const look: Look = { g: i === 2 ? 'o' : i % 2 ? 'w' : 'm', flower: (i * 2 + 1) % 5, hair: (i * 3 + 1) % 5, skin: i % 4 };
+      const look: Look = { g: i === 2 ? 'o' : i === 3 ? 's' : i % 2 ? 'w' : 'm', flower: (i * 2 + 1) % 5, hair: (i * 3 + 1) % 5, skin: i % 4 };
       const pos = [[20, 30], [40, 14], [60, 42], [25, 46], [12, 20], [70, 58]][i % 6];
       const b = mkActor('bot' + i, BOT_NAMES[i % BOT_NAMES.length], look, 'stadt', pos[0] + 0.5, pos[1] + 0.5);
       b.bot = { path: [], think: 0 };
@@ -242,7 +270,7 @@ export class Game {
       const s = this.smooth.get(id);
       const x = s && s.m === p.m ? s.x : p.x;
       const y = s && s.m === p.m ? s.y : p.y;
-      out.push({ ...mkActor(id, p.n, p.l, p.m, x, y), dir: p.d, moving: !!p.mv, anim: s?.anim ?? 0, beers: p.b, points: p.pt ?? 0, drinking: p.h ? 1 : 0, fx: { ...(p.v ? { vape: p.v } : {}), ...(p.dn ? { dance: Number.MAX_SAFE_INTEGER } : {}), ...(p.ei ? { eis: p.ei } : {}) }, eisKugeln: p.ek ? p.ek.split(',') : undefined, remote: true });
+      out.push({ ...mkActor(id, p.n, p.l, p.m, x, y), dir: p.d, moving: !!p.mv, anim: s?.anim ?? 0, beers: p.b, points: p.pt ?? 0, drinking: p.h ? 1 : 0, fx: { ...(p.v ? { vape: p.v } : {}), ...(p.dn ? { dance: Number.MAX_SAFE_INTEGER } : {}), ...(p.ei ? { eis: p.ei } : {}), ...(p.kf ? { cage: p.kf } : {}) }, eisKugeln: p.ek ? p.ek.split(',') : undefined, remote: true });
     }
     return out;
   }
@@ -299,6 +327,7 @@ export class Game {
       }
     }
     this.patrol(now);
+    this.judge(now);
     this.botGifts();
     this.botBox();
     this.updateParade(now, dt);
@@ -314,6 +343,7 @@ export class Game {
     if (c.with) msg.li = this.lastInput;
     if (s.fx.vape && s.fx.vape > now) msg.v = s.fx.vape;
     if (s.fx.dance) msg.dn = 1;
+    if (s.fx.cage && s.fx.cage > now) msg.kf = s.fx.cage;
     if (s.fx.eis && s.fx.eis > now && s.eisKugeln) {
       msg.ei = s.fx.eis;
       msg.ek = s.eisKugeln.join(',');
@@ -556,8 +586,8 @@ export class Game {
 
   private step(a: Actor, input: { x: number; y: number }, dt: number, now: number, base: number) {
     const map = MAPS[a.map];
-    // Pinkelpause: steht still
-    if (a.peeUntil > now) {
+    // Pinkelpause oder Käfig: steht still
+    if (a.peeUntil > now || (a.fx.cage ?? 0) > now) {
       a.moving = false;
       return;
     }
@@ -785,7 +815,7 @@ export class Game {
   /** Ergebnis einer Station. amount: Betrag vom Glücksrad oder Güte beim Zapfen (0 bis 1). */
   stationResult(st: Station, won: boolean, amount = 0) {
     const a = this.self;
-    const cool = st.game === 'rad' || st.game === 'quiz' ? RULES.bankCooldown : isJob(st.game) ? RULES.jobCooldown : RULES.boothCooldown;
+    const cool = st.game === 'rad' || st.game === 'quiz' ? RULES.bankCooldown : isJob(st.game) ? RULES.jobCooldown : st.game === 'friseur' ? RULES.friseurCooldown : RULES.boothCooldown;
     this.stationUntil.set(st.id, Date.now() + cool);
     if (won && !(st.game === 'rad' && amount <= 0)) this.addPoints(a, RULES.ptMinigame);
     const pay = (n: number, text: string, emoji: string) => {
@@ -793,6 +823,10 @@ export class Game {
       this.toast(text, `+${n} Taler`, emoji);
     };
     switch (st.game) {
+      case 'friseur':
+        this.addPoints(a, RULES.ptFriseur);
+        this.toast('Frisch geschnitten!', `+${RULES.ptFriseur} ⭐ Bonuspunkte`, '💈');
+        return;
       case 'rad':
         if (amount > 0) pay(amount, 'Glücksrad', '🎡');
         else if (amount === -3) {
@@ -1117,6 +1151,64 @@ export class Game {
       else if (this.counts()) a.beers = Math.max(0, a.beers - 1);
       this.addPoints(a, RULES.ptOrdnungsamt);
       if (a === this.self) this.toast('Ordnungsamt!', `${lost ? 'Ein Bier weg' : 'Kein Bier zu holen'}, ${RULES.ptOrdnungsamt} ⭐`, '🚨', true);
+    }
+  }
+
+  /* ------------------------------------------------------------ */
+  /* Gilderichter                                                   */
+  /* ------------------------------------------------------------ */
+
+  /** Richter und zwei Beisitzer: gehen die Streifenrunde in Gegenrichtung, alle sehen sie gleich. */
+  judges(now = this.now()) {
+    const s0 = -(now / 1000) * RULES.richterSpeed + PATROL_LEN * 0.37;
+    const flip = [3, 2, 1, 0];
+    return (['richter', 'beisitzer', 'beisitzer'] as const).map((kind, i) => {
+      const p = patrolAt(s0 + i * 0.95);
+      return { kind, x: p.x, y: p.y, dir: flip[p.dir], moving: true };
+    });
+  }
+
+  /** Offenes Urteil gegen dich: annehmen (zahlen) oder ablehnen (Käfig). */
+  verdict: { charge: string; fine: number; until: number } | null = null;
+  private judgedUntil = new Map<string, number>();
+
+  private judge(now: number) {
+    if (this.verdict && this.verdict.until <= Date.now()) this.answerVerdict(false);
+    const r = this.judges(now)[0];
+    for (const a of [this.self, ...this.bots]) {
+      if (a.map !== 'stadt' || a.peeUntil > now || (a.fx.cage ?? 0) > now) continue;
+      if ((this.judgedUntil.get(a.id) ?? 0) > now) continue;
+      if (Math.hypot(r.x - a.x, r.y - a.y) > 1.1) continue;
+      if (a === this.self && this.verdict) continue;
+      this.judgedUntil.set(a.id, now + RULES.richterCooldown);
+      const [lo, hi] = RULES.richterFine;
+      const fine = lo + Math.floor(Math.random() * (hi - lo + 1));
+      const charge = CHARGES[Math.floor(Math.random() * CHARGES.length)];
+      if (a === this.self) {
+        if (this.couple.with) this.releaseCouple();
+        this.verdict = { charge, fine, until: Date.now() + RULES.richterDecide };
+      } else if (a.taler >= fine && Math.random() < 0.6) a.taler -= fine;
+      else this.cage(a, now);
+    }
+  }
+
+  private cage(a: Actor, now: number) {
+    a.fx.cage = now + RULES.richterCage;
+    a.moving = false;
+    if (a.fx.dance) delete a.fx.dance;
+  }
+
+  answerVerdict(pay: boolean) {
+    const v = this.verdict;
+    if (!v) return;
+    this.verdict = null;
+    const me = this.self;
+    if (pay && me.taler >= v.fine) {
+      me.taler -= v.fine;
+      this.toast('Strafe bezahlt', `${v.fine} Taler an die Gildekasse`, '⚖️');
+    } else {
+      this.cage(me, this.now());
+      this.toast('Eingesperrt!', `${RULES.richterCage / 1000} Sekunden im Käfig`, '🔒', true);
     }
   }
 

@@ -1,4 +1,5 @@
 import { Glockenspiel } from './Glockenspiel';
+import { RASHO_MESSI } from './friseur';
 import { Boxautomat } from './Boxautomat';
 import { GildeuhrView } from './Gildeuhr';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -142,15 +143,16 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
 
       <div class="card pf-form">
         <input class="pf-input" placeholder="Dein Name" maxLength={14} value={profile.name} onInput={(e) => onChange({ ...profile, name: (e.target as HTMLInputElement).value })} />
-        <div class="pf-row">
+        <div class="pf-row pf-figur">
           <span class="label">Figur</span>
           <div class="pf-seg">
             <button class={look.g === 'm' ? 'on' : ''} onClick={() => setLook({ g: 'm' })}>Gildebruder</button>
             <button class={look.g === 'w' ? 'on' : ''} onClick={() => setLook({ g: 'w' })}>Festdame</button>
             <button class={look.g === 'o' ? 'on' : ''} onClick={() => setLook({ g: 'o' })}>Offizier</button>
+            <button class={look.g === 's' ? 'on' : ''} onClick={() => setLook({ g: 's' })}>Spielmann</button>
           </div>
         </div>
-        <Swatches label={look.g === 'o' ? 'Blume an der Mütze' : 'Blumen am Zylinder'} colors={FLOWERS} value={look.flower} onPick={(i) => setLook({ flower: i })} />
+        {look.g !== 's' && <Swatches label={look.g === 'o' ? 'Blume an der Mütze' : 'Blumen am Zylinder'} colors={FLOWERS} value={look.flower} onPick={(i) => setLook({ flower: i })} />}
         <Swatches label="Haare" colors={HAIRS} value={look.hair} onPick={(i) => setLook({ hair: i })} />
         <Swatches label="Haut" colors={SKINS} value={look.skin} onPick={(i) => setLook({ skin: i })} />
       </div>
@@ -261,6 +263,9 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
           <b>🍸 Cocktail- und Weinbar</b> Im Festzelt bestellst du oben an der Cocktailbar und unten links an der Weinbar von der Karte. Der Long Island (ohne Cola) haut sofort für 20 Sekunden voll rein.
         </p>
         <p>
+          <b>💈 Buenos Haires</b> Der Friseur links an der Straße zwischen Fischbude und Eisdiele. Rasho läuft durch den Laden und erzählt dir alles über Messi. Haare schneiden kostet {RULES.friseurPrice} Taler und bringt {RULES.ptFriseur} Bonuspunkte.
+        </p>
+        <p>
           <b>🍦 Eisdiele</b> Unten an der Straße, am alten Rathaus vorbei auf der linken Seite. Du wählst 1 bis {RULES.eisMax} Kugeln, jede kostet {RULES.eisPerKugel} Taler. Pro Kugel trägst du das Eis 5 Sekunden, und so lange schwankt nichts.
         </p>
         <p>
@@ -280,6 +285,9 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
         </p>
         <p>
           <b>🚨 Ordnungsamt</b> Die Streife dreht ihre Runde durch die Stadt. Wer ihr in die Arme läuft, verliert ein Bier.
+        </p>
+        <p>
+          <b>⚖️ Gilderichter</b> Der Richter zieht mit zwei Beisitzern durch die Stadt und beschuldigt jeden, dem er begegnet, irgendeiner Kleinigkeit. Entweder du zahlst {RULES.richterFine[0]} bis {RULES.richterFine[1]} Taler Strafe, oder du kommst für {RULES.richterCage / 1000} Sekunden in den Käfig. Wer nicht antwortet, landet auch im Käfig.
         </p>
       </div>
     </main>
@@ -360,6 +368,7 @@ interface Hud {
   players: { name: string; beers: number; points: number; me: boolean }[];
   points: number;
   pointsFlash: number;
+  verdict: Game['verdict'];
   standings: Game['standings'];
   drinking: boolean;
   couple: { with: { id: string; name: string } | null; req: { id: string; name: string } | null; incoming: { id: string; name: string }[]; nearby: { id: string; name: string }[] };
@@ -775,9 +784,15 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
             />
           )}
           {playing && playing.game === 'glocken' && <Glockenspiel onClose={() => setPlaying(null)} />}
+          {playing && playing.game === 'friseur' && (
+            <FriseurView
+              onDone={() => gameRef.current!.stationResult(playing, false, 0)}
+              onClose={() => setPlaying(null)}
+            />
+          )}
           {playing && playing.game === 'gildeuhr' && <GildeuhrView onClose={() => setPlaying(null)} />}
           {playing && playing.game === 'eis' && <EisMenu taler={hud.taler} onBuy={(f) => gameRef.current!.buyIce(f)} onClose={() => setPlaying(null)} />}
-          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && playing.game !== 'gildeuhr' && playing.game !== 'box' && playing.game !== 'glocken' && (
+          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && playing.game !== 'gildeuhr' && playing.game !== 'box' && playing.game !== 'glocken' && playing.game !== 'friseur' && (
             <MiniGame
               game={playing.game}
               onDone={(won, amount) => {
@@ -793,6 +808,23 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
           )}
           {film && hud.kino && <KinoFilm onClose={() => setFilm(false)} />}
           <CoupleBar c={hud.couple} game={gameRef.current!} online={net.online} />
+          {hud.verdict && (
+            <div class="pf-verdict">
+              <p class="eyebrow">⚖️ Der Gilderichter spricht</p>
+              <p class="pf-verdict-charge">„{hud.verdict.charge}“</p>
+              <p class="hint">
+                Strafe: {hud.verdict.fine} Taler. Wer nicht zahlt, kommt {RULES.richterCage / 1000} Sekunden in den Käfig. Noch {Math.max(0, Math.ceil((hud.verdict.until - Date.now()) / 1000))} s.
+              </p>
+              <div class="pf-verdict-btns">
+                <button class="btn gold small" disabled={hud.taler < hud.verdict.fine} onClick={() => gameRef.current!.answerVerdict(true)}>
+                  {hud.taler < hud.verdict.fine ? 'Zu wenig Taler' : `Zahlen · ${hud.verdict.fine} 🪙`}
+                </button>
+                <button class="btn grey small" onClick={() => gameRef.current!.answerVerdict(false)}>
+                  🔒 Lieber in den Käfig
+                </button>
+              </div>
+            </div>
+          )}
           {requests[0] && (
             <div class="pf-joinreq">
               <span>
@@ -929,7 +961,7 @@ function makeHud(g: Game): Hud {
   }
   if (g.phase === 'ended') clock = 'Runde vorbei';
   const fx: Hud['fx'] = [];
-  const emo = { fisch: '🐟', gyros: '🍝', charly: '✨', mett: '🥖', rose: '🌹', vape: '💨' } as const;
+  const emo = { fisch: '🐟', gyros: '🍝', charly: '✨', mett: '🥖', rose: '🌹', vape: '💨', cage: '🔒' } as const;
   for (const k of Object.keys(emo) as (keyof typeof emo)[]) {
     const until = g.self.fx[k];
     if (until && until > now) fx.push({ emoji: emo[k], left: Math.ceil((until - now) / 1000) });
@@ -937,7 +969,7 @@ function makeHud(g: Game): Hud {
   const players = [g.self, ...g.bots, ...g.remoteActors()].map((a) => ({ name: a.name, beers: a.beers, points: score(a), me: a === g.self })).sort((a, b) => b.points - a.points || b.beers - a.beers);
   const name = (id: string | null) => (id ? { id, name: g.net.others.get(id)?.n ?? g.bots.find((b) => b.id === id)?.name ?? '?' } : null);
   const couple = { with: name(g.couple.with), req: name(g.couple.req), incoming: g.incomingCouple(), nearby: g.couple.with ? [] : g.nearbyForCouple() };
-  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, kino: g.self.map === 'kino', players, standings: g.standings, drinking: g.self.drinking > 0, couple, stations: g.stationsNear(), shop: g.shopNear(), taler: g.self.taler, canPee: g.canPee(), round: g.roundInfo(), pegel: g.pegelLevel(), floor: g.onDanceFloor(), dancing: !!g.self.fx.dance, points: score(g.self), pointsFlash: g.pointsFlash && g.pointsFlash.until > Date.now() ? g.pointsFlash.n : 0 };
+  return { beers: g.self.beers, bladder: g.self.bladder, fx, phase: g.phase, clock, toasts: [...g.toasts], place: MAPS[g.self.map].name, kino: g.self.map === 'kino', players, standings: g.standings, drinking: g.self.drinking > 0, couple, stations: g.stationsNear(), shop: g.shopNear(), taler: g.self.taler, canPee: g.canPee(), round: g.roundInfo(), pegel: g.pegelLevel(), floor: g.onDanceFloor(), dancing: !!g.self.fx.dance, points: score(g.self), pointsFlash: g.pointsFlash && g.pointsFlash.until > Date.now() ? g.pointsFlash.n : 0, verdict: g.verdict };
 }
 
 function Results({ standings, isHost, onAgain, onClose }: { standings: NonNullable<Game['standings']>; isHost: boolean; onAgain: () => void; onClose: () => void }) {
@@ -1006,6 +1038,7 @@ const STATION_LABEL: Record<Station['game'], string> = {
   gildeuhr: '⏰ Gildeuhr angucken',
   box: '🥊 Boxautomat',
   glocken: '🔔 Glockenspiel ansehen',
+  friseur: `✂️ Haare schneiden · ${RULES.friseurPrice} 🪙`,
 };
 
 const EIS_SORTEN = [
@@ -1017,6 +1050,59 @@ const EIS_SORTEN = [
   { id: 'pistazie', name: 'Pistazie', col: '#a8c66c' },
   { id: 'malaga', name: 'Malaga', col: '#c9a27a' },
 ];
+
+/** Buenos Haires: Rasho schneidet, erzählt dabei von Messi, danach gibt es Bonuspunkte. */
+function FriseurView({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+  const [p, setP] = useState(0);
+  const [line] = useState(() => RASHO_MESSI[Math.floor(Math.random() * RASHO_MESSI.length)]);
+  const paid = useRef(false);
+  const finish = () => {
+    if (paid.current) return;
+    paid.current = true;
+    onDone();
+  };
+  useEffect(() => {
+    const t0 = performance.now();
+    const id = setInterval(() => {
+      const f = Math.min(1, (performance.now() - t0) / 4000);
+      setP(f);
+      if (f >= 1) {
+        clearInterval(id);
+        finish();
+      }
+    }, 80);
+    return () => {
+      clearInterval(id);
+      finish();
+    };
+  }, []);
+  const done = p >= 1;
+  return (
+    <div class="pf-mini" onClick={() => done && onClose()}>
+      <div class="pf-menu friseur" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <b>💈 Buenos Haires</b>
+          <span>Rasho</span>
+        </header>
+        <p class="pf-friseur-talk">„{line}“</p>
+        <div class="pf-friseur-snip" aria-hidden="true">
+          <span style={{ transform: `rotate(${Math.sin(p * 40) * 25}deg)` }}>✂️</span>
+        </div>
+        <div class="pf-friseur-bar">
+          <i style={{ width: `${p * 100}%` }} />
+        </div>
+        {done ? (
+          <>
+            <p class="pf-friseur-done">Frisch geschnitten! +{RULES.ptFriseur} ⭐</p>
+            <button onClick={onClose}>Danke, Rasho</button>
+          </>
+        ) : (
+          <p class="pf-friseur-done">Schnipp, schnapp …</p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** Eisdiele: Anzahl Kugeln wählen (1 bis 8), Sorten antippen; ab der sechsten fragt der Eismacher nach. */
 function EisMenu({ taler, onBuy, onClose }: { taler: number; onBuy: (farben: string[]) => string; onClose: () => void }) {

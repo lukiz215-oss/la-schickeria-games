@@ -50,6 +50,8 @@ export interface RemotePlayer {
   /** trägt Eis bis (Serverzeit), Kugelfarben mit Komma */
   ei?: number;
   ek?: string;
+  /** im Käfig bis (Server-Zeit) */
+  kf?: number;
 }
 
 export interface Meta {
