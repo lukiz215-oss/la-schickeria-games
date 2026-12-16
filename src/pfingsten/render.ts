@@ -194,6 +194,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
           drawSprite(avatarSprite(a.look, a.dir, frame, a.drinking > 0), a.x, a.y);
         }
         if (a.fx.eis && a.fx.eis > now && a.eisKugeln?.length) drawEis(ctx, sx(a.x), sy(a.y), ps, a.dir, a.eisKugeln);
+        if (a.fx.cage && a.fx.cage > now) drawCage(ctx, sx(a.x), sy(a.y), ps);
         if (a.fx.vape && a.fx.vape > now) drawVapeFog(ctx, sx(a.x), sy(a.y), tile, t, (a.fx.vape - now) / 1000, a.id);
       },
     });
@@ -203,6 +204,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
     for (const sp of SPOTS)
       if (sp.game === 'box' && sp.map === 'stadt') list.push({ y: sp.y + 0.3, draw: () => drawBoxautomat(ctx, sx(sp.x), sy(sp.y + 0.3), tile / 16, g.boxBoard()[0]?.score ?? 0, t) });
   if (outside) list.push({ y: GILDEUHR.y, draw: () => drawGildeuhr(ctx, sx(GILDEUHR.x), sy(GILDEUHR.y), tile / 16, t) });
+  if (outside) for (const j of g.judges(now)) list.push({ y: j.y, draw: () => drawSprite(npcSprite(j.kind, j.dir, Math.floor(t / 200) % 2 ? 1 : 2), j.x, j.y) });
   if (outside) for (const p of g.patrols(now)) list.push({ y: p.y, draw: () => drawSprite(npcSprite('ordnung', p.dir, Math.floor(t / 160) % 2 ? 1 : 2), p.x, p.y) });
   if (outside) {
     // Band auf der Bühne
@@ -774,4 +776,21 @@ function glockenspielKlein(ctx: CanvasRenderingContext2D, X: number, Y: number, 
     const x = ((t / 1000) * 3 + k * 9) % 44;
     R(x, 6, 2, 3, ['#3c5a3a', '#efe9dc', '#6a8ab0', '#4a4a4e', '#2f4a3a'][k]);
   }
+}
+
+/** Kleiner Käfig um eine Figur (Fußpunkt x, y; p = Pixelgröße). */
+function drawCage(ctx: CanvasRenderingContext2D, x: number, y: number, p: number) {
+  const w = 22 * p;
+  const h = 34 * p;
+  const x0 = x - w / 2;
+  const y0 = y - h + 2 * p;
+  ctx.fillStyle = '#3a3a40';
+  ctx.fillRect(x0, y0, w, 2 * p);
+  ctx.fillRect(x0, y0 + h - 2 * p, w, 2 * p);
+  ctx.fillStyle = '#8a8f98';
+  for (let k = 0; k <= 5; k++) ctx.fillRect(x0 + (k * (w - p)) / 5, y0, p, h);
+  ctx.fillStyle = '#c9ced4';
+  for (let k = 0; k <= 5; k++) ctx.fillRect(x0 + (k * (w - p)) / 5, y0 + 2 * p, p * 0.5, h - 4 * p);
+  ctx.fillStyle = '#e0b84a';
+  ctx.fillRect(x - 2 * p, y0 + h * 0.45, 4 * p, 4 * p);
 }

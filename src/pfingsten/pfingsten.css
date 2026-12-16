@@ -222,3 +222,15 @@
 .pf-joinreq { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 110px); z-index: 20; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: rgba(0, 0, 0, 0.8); border: 1px solid var(--gold); border-radius: 18px; padding: 10px; font-size: 14px; width: max-content; max-width: calc(100vw - 24px); }
 .pf-joinreq > span { flex-basis: 100%; text-align: center; }
 .pf-joinreq .btn.small { width: auto; padding: 8px 14px; }
+
+/* Gilderichter */
+.pf-verdict { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 25; width: min(340px, calc(100vw - 24px)); background: #141418; border: 1px solid #1fae4a; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px; text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
+.pf-verdict p { margin: 0; }
+.pf-verdict-charge { font-size: 18px; font-weight: 700; color: #fff; }
+.pf-verdict-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.pf-verdict .btn.small { width: auto; padding: 10px 14px; }
+
+/* Figurwahl mit vier Figuren: 2 × 2 */
+.pf-figur { flex-direction: column; align-items: stretch; gap: 8px; }
+.pf-figur .pf-seg { display: grid; grid-template-columns: 1fr 1fr; border-radius: 16px; gap: 2px; }
+.pf-figur .pf-seg button { border-radius: 13px; }
