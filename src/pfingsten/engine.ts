@@ -58,6 +58,8 @@ export const RULES = {
   coupleFollow: 1.3, // ab diesem Abstand läuft der Eingehakte hinterher
   coupleMax: 3, // weiter auseinander geht es nicht
   roundMs: 5 * 60 * 1000,
+  /** So lange nach Rundenende gilt die Runde als beendet (Ergebnis, Zähler steht); danach geht es frei weiter. */
+  endedMs: 60 * 1000,
   boothCooldown: 45000, // so lange bis man an derselben Bude wieder spielen darf
   vapeMs: 45000, // so lange steht man nach einer Vape im Nebel
   roseMs: 30000,
@@ -541,7 +543,9 @@ export class Game {
   private updateRound(now: number) {
     const m = this.net.meta;
     let phase: RoundPhase = 'free';
-    if (m.roundId && m.roundStart && m.roundEnd) phase = now < m.roundStart ? 'countdown' : now < m.roundEnd ? 'running' : 'ended';
+    // In der gemeinsamen Welt bleibt die letzte Runde in meta stehen: nur kurz nach ihrem Ende gilt sie als beendet,
+    // danach (und für alle, die später kommen) ist wieder freies Spiel und Biere zählen weiter.
+    if (m.roundId && m.roundStart && m.roundEnd && now < m.roundEnd + RULES.endedMs) phase = now < m.roundStart ? 'countdown' : now < m.roundEnd ? 'running' : 'ended';
     if (phase === 'running' && this.lastRoundId !== m.roundId) {
       this.lastRoundId = m.roundId!;
       this.standings = null;
