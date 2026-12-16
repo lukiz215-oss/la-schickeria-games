@@ -2,9 +2,8 @@ import { useState } from 'preact/hooks';
 
 /**
  * Datenschutzhinweis (#/datenschutz).
- * KONTAKT unten ausfüllen, bevor die Seite geteilt wird.
  */
-const KONTAKT = '[Name und E-Mail-Adresse des Betreibers eintragen]';
+const KONTAKT = 'Lukas Schneider';
 
 /** Präfixe der Einträge, die das Spiel im Gerätespeicher anlegt. Andere Seiten unter github.io bleiben unberührt. */
 const PREFIXES = ['schickeria.', 'pfingsten.', 'gildehausen', 'saufomat'];
@@ -80,8 +79,8 @@ export function Datenschutz() {
       <section class="card ds-card">
         <h2>Löschen</h2>
         <p>
-          In Gildehausen verschwindet dein Spieler aus der Datenbank, sobald du die Welt verlässt. Räume vom Partyspiel bleiben gespeichert, bis wir sie
-          löschen. Schreib uns einfach, dann löschen wir deinen Namen, dein Bild und deine Spielstände sofort. Du hast außerdem das Recht auf Auskunft,
+          In Gildehausen verschwindet dein Spieler aus der Datenbank, sobald du die Welt verlässt. Räume vom Partyspiel bleiben gespeichert, bis Lukas sie
+          löscht. Sag Lukas einfach Bescheid, dann löscht er deinen Namen, dein Bild und deine Spielstände sofort. Du hast außerdem das Recht auf Auskunft,
           Berichtigung, Einschränkung und Widerspruch sowie auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde.
         </p>
         <button
