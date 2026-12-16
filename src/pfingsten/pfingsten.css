@@ -16,9 +16,8 @@
 .pf-swatches { display: flex; gap: 8px; }
 .pf-swatches button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.15); cursor: pointer; padding: 0; }
 .pf-swatches button.on { border-color: var(--gold); box-shadow: 0 0 0 2px #000 inset, 0 0 12px rgba(233, 196, 106, 0.6); }
+.pf-count { margin: -4px 0 2px; font-size: 13px; }
 .pf-actions { display: flex; flex-direction: column; gap: 10px; }
-.pf-join { display: flex; gap: 10px; align-items: center; }
-.pf-join .pf-input { flex: 1; text-align: center; letter-spacing: 0.3em; font-weight: 700; }
 .pf-help { text-align: left; gap: 8px; }
 .pf-help p { font-size: 14px; color: #d1d1d6; }
 .pf-help b { color: #fff; }
@@ -34,7 +33,6 @@
 .pf-clock { margin: 0 auto; background: rgba(0, 0, 0, 0.6); border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 17px; }
 .pf-clock.running { color: #fff; }
 .pf-clock.countdown { color: var(--gold); }
-.pf-code { background: rgba(0, 0, 0, 0.6); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; color: var(--gold); }
 .pf-hud-left { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 48px); left: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; }
 .pf-bladder { display: flex; gap: 2px; background: rgba(0, 0, 0, 0.55); border-radius: 999px; padding: 6px 9px; }
 .pf-bladder i { width: 7px; height: 12px; border-radius: 3px 3px 5px 5px; background: rgba(255, 255, 255, 0.18); }
@@ -214,14 +212,6 @@
 .pf-ranking li small { color: var(--text-2); margin-right: 12px; }
 
 /* Offene Welten und Teilnahme-Anfragen */
-.pf-worlds { text-align: left; gap: 10px; }
-.pf-world { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.pf-world span { display: flex; flex-direction: column; }
-.pf-world small { color: var(--text-2); font-size: 13px; }
-.pf-world .btn.small { width: auto; padding: 8px 14px; flex: none; }
-.pf-joinreq { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 110px); z-index: 20; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: rgba(0, 0, 0, 0.8); border: 1px solid var(--gold); border-radius: 18px; padding: 10px; font-size: 14px; width: max-content; max-width: calc(100vw - 24px); }
-.pf-joinreq > span { flex-basis: 100%; text-align: center; }
-.pf-joinreq .btn.small { width: auto; padding: 8px 14px; }
 
 /* Gilderichter */
 .pf-verdict { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 25; width: min(340px, calc(100vw - 24px)); background: #141418; border: 1px solid #1fae4a; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px; text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
