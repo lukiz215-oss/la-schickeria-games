@@ -234,3 +234,13 @@
 .pf-figur { flex-direction: column; align-items: stretch; gap: 8px; }
 .pf-figur .pf-seg { display: grid; grid-template-columns: 1fr 1fr; border-radius: 16px; gap: 2px; }
 .pf-figur .pf-seg button { border-radius: 13px; }
+
+/* Friseur Buenos Haires */
+.pf-menu.friseur { text-align: center; }
+.pf-friseur-talk { margin: 10px 4px; font-style: italic; line-height: 1.4; color: #f3e9d2; }
+.pf-friseur-snip { font-size: 46px; height: 64px; display: grid; place-items: center; }
+.pf-friseur-snip span { display: inline-block; transition: transform 80ms linear; }
+.pf-friseur-bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin: 6px 0 10px; }
+.pf-friseur-bar i { display: block; height: 100%; background: linear-gradient(90deg, #c0392b, #fff, #2a5db0); }
+.pf-friseur-done { margin: 6px 0; font-weight: 700; color: var(--gold, #e9c46a); }
+.pf-menu.friseur button { margin-top: 6px; }

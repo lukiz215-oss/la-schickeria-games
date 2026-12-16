@@ -728,6 +728,48 @@ function drawBuilding(ctx: Ctx, b: (typeof BUILDINGS)[number]) {
       R(ctx, X + d + 7, fy + 13, 1, 13, '#6c8aa8');
       break;
     }
+    case 'friseur': {
+      // Friseur Buenos Haires: weiß verputztes Obergeschoss als Dach, Front zur Straße (Osten) aus rotbraunem Klinker
+      // mit Rundbogen-Schaufenster, dunklem Schild mit goldener Schrift und rot-weiß-blauer Friseurstange
+      const FW = 24;
+      const fx = X + W - FW;
+      roof(0, H, '#8a5a4a');
+      R(ctx, X + 4, Y + H / 2 - 1, W - FW - 8, 2, '#a06e5c');
+      R(ctx, fx, Y, FW, H, '#7a3f34');
+      for (let k = 0; k < H; k += 4) {
+        R(ctx, fx, Y + k + 3, FW, 1, '#5e2f27');
+        R(ctx, fx + ((k / 4) % 2 ? 3 : 9), Y + k, 1, 3, '#5e2f27');
+        R(ctx, fx + ((k / 4) % 2 ? 15 : 21), Y + k, 1, 3, '#5e2f27');
+      }
+      const dy = b.door ? (b.door.y - b.y) * 16 : H / 2 - 8;
+      // Rundbogenfenster über und unter der Tür
+      for (const wy of [Y + 6, Y + dy + 22]) {
+        if (wy + 20 > Y + H - 2) continue;
+        R(ctx, fx + 6, wy + 4, 14, 16, '#4a2a1e');
+        R(ctx, fx + 8, wy + 6, 10, 13, '#cfe3ea');
+        R(ctx, fx + 8, wy + 6, 10, 2, '#fff6d8');
+        R(ctx, fx + 10, wy + 2, 6, 3, '#4a2a1e');
+        R(ctx, fx + 11, wy + 14, 3, 4, '#3f8f4a');
+      }
+      // Holztür im Bogen
+      R(ctx, fx + 8, Y + dy, 12, 16, '#3a1c12');
+      R(ctx, fx + 9, Y + dy + 1, 10, 14, '#6b3a22');
+      R(ctx, fx + 11, Y + dy + 3, 6, 6, '#bcd4dc');
+      // Schild: dunkles Brett mit Goldrand und goldener Schere
+      R(ctx, fx - 4, Y + dy - 12, 10, 10, '#2a1a12');
+      R(ctx, fx - 4, Y + dy - 12, 10, 1, '#c9a23a');
+      R(ctx, fx - 4, Y + dy - 3, 10, 1, '#c9a23a');
+      R(ctx, fx - 2, Y + dy - 10, 2, 2, '#e0b84a');
+      R(ctx, fx + 2, Y + dy - 10, 2, 2, '#e0b84a');
+      R(ctx, fx, Y + dy - 8, 2, 4, '#e0b84a');
+      // Friseurstange neben der Tür
+      R(ctx, fx + FW - 3, Y + dy - 2, 3, 18, '#ffffff');
+      for (let k = 0; k < 18; k += 6) {
+        R(ctx, fx + FW - 3, Y + dy - 2 + k, 3, 2, '#c8102e');
+        R(ctx, fx + FW - 3, Y + dy + k, 3, 2, '#1f3a8a');
+      }
+      break;
+    }
     case 'eisdiele': {
       // Eisdiele, Eingang zur Straße (Osten): Pastellfront, gestreifte Markise, Waffel-Schild
       const FW = 24;
@@ -925,6 +967,7 @@ const STYLES: Record<string, Style> = {
   zorbas: { floor: '#e9e4d8', floor2: '#d9d2c2', wall: '#f7f5ef', wallTop: '#1d4f8f', counter: '#f4f1ea', counterTop: '#2563a8', table: '#f4f1ea' },
   ratskeller: { floor: '#8e8174', floor2: '#7f7366', wall: '#a1412d', wallTop: '#4a1d16', counter: '#4a2a18', counterTop: '#7a4a28', table: '#5a3418' },
   saal: { floor: '#a8794a', floor2: '#946a40', wall: '#f2efe8', wallTop: '#3a2a1e', counter: '#5a3418', counterTop: '#8a5a32', table: '#ffffff' },
+  friseur: { floor: '#7a4a2a', floor2: '#5e3820', wall: '#c9b6a0', wallTop: '#2e2018', counter: '#3a2416', counterTop: '#6b4026', table: '#3a2416' },
   kino: { floor: '#5a1a24', floor2: '#4a141d', wall: '#2a2a33', wallTop: '#121218', counter: '#2a2a33', counterTop: '#c9a23a', table: '#2a2a33' },
   zelt: { floor: '#8d8f91', floor2: '#818385', wall: '#f7f7f5', wallTop: '#c9ced4', counter: '#b3262d', counterTop: '#9a6a3a', table: '#f4f4f2' },
 };
@@ -939,6 +982,21 @@ function stainedGlass(ctx: Ctx, X: number, Y: number, x: number) {
       R(ctx, X + gx * 8 + 2, Y + gy * 8 + 2, 2, 2, shade(c, 0.35));
     }
   R(ctx, X, Y + 30, 32, 2, '#4a7a3a');
+}
+
+/** Friseur-Wand: oben heller Backstein, unten dunkle Holzvertäfelung, dazwischen eine Hängelampe. */
+function friseurWall(ctx: Ctx, X: number, Y: number) {
+  R(ctx, X, Y, 32, 12, '#c9b6a0');
+  for (let r = 0; r < 12; r += 4) {
+    R(ctx, X, Y + r + 3, 32, 1, '#a8927c');
+    for (let k = (r / 4) % 2 ? 0 : 5; k < 32; k += 10) R(ctx, X + k, Y + r, 1, 3, '#a8927c');
+  }
+  R(ctx, X, Y + 12, 32, 20, '#5a3418');
+  for (let k = 0; k < 32; k += 6) R(ctx, X + k, Y + 12, 1, 20, '#4a2a12');
+  R(ctx, X, Y + 12, 32, 2, '#7a4a28');
+  R(ctx, X + 15, Y, 2, 4, '#1a1a1a');
+  R(ctx, X + 12, Y + 4, 8, 3, '#2a2a2a');
+  R(ctx, X + 13, Y + 7, 6, 1, '#ffe9a8');
 }
 
 function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y: number) {
@@ -1020,11 +1078,63 @@ function interiorTile(ctx: Ctx, map: GameMap, s: Style, ch: string, x: number, y
       }
       return;
     }
+    case 'M': {
+      // Friseur: Holzwand mit großem runden Spiegel im Holzrahmen
+      friseurWall(ctx, X, Y);
+      ctx.fillStyle = '#5a3418';
+      ctx.beginPath();
+      ctx.ellipse(X + 16, Y + 17, 12, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d8e6ec';
+      ctx.beginPath();
+      ctx.ellipse(X + 16, Y + 17, 9, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      R(ctx, X + 11, Y + 10, 3, 8, '#f4fafc');
+      return;
+    }
+    case 'N':
+      // schwarzes Waschbecken auf Holzkonsole
+      floor();
+      R(ctx, X + 1, Y, 30, 20, '#4a2a16');
+      R(ctx, X + 1, Y, 30, 3, '#6b4026');
+      R(ctx, X + 7, Y + 4, 18, 11, '#111114');
+      R(ctx, X + 9, Y + 6, 14, 6, '#2a2a30');
+      R(ctx, X + 15, Y + 2, 2, 4, '#c9ced4');
+      R(ctx, X + 3, Y + 4, 3, 7, '#f4f4f2');
+      R(ctx, X + 26, Y + 5, 3, 6, '#e0b84a');
+      return;
+    case 'F':
+      // Friseurstuhl aus braunem Leder auf Chromfuß
+      floor();
+      ctx.fillStyle = '#9aa0a8';
+      ctx.beginPath();
+      ctx.ellipse(X + 16, Y + 27, 10, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      R(ctx, X + 15, Y + 21, 2, 6, '#c9ced4');
+      R(ctx, X + 7, Y + 10, 18, 12, '#5a2a18');
+      R(ctx, X + 9, Y + 4, 14, 8, '#6b3420');
+      R(ctx, X + 10, Y + 5, 12, 2, '#8a4a2a');
+      R(ctx, X + 5, Y + 11, 3, 8, '#3a1a10');
+      R(ctx, X + 24, Y + 11, 3, 8, '#3a1a10');
+      for (let k = 0; k < 3; k++) R(ctx, X + 11 + k * 4, Y + 14, 1, 1, '#2a1008');
+      return;
     case 'w':
     case 'R':
     case 'K':
     case 'G': {
       // Wandfläche
+      if (map.style === 'friseur') {
+        friseurWall(ctx, X, Y);
+        if (ch === 'R') {
+          // Regal mit Pflegeprodukten
+          R(ctx, X + 2, Y + 6, 28, 24, '#4a2a16');
+          for (const sy of [8, 16, 24]) {
+            R(ctx, X + 2, Y + sy + 5, 28, 2, '#6b4026');
+            for (let k = 0; k < 6; k++) R(ctx, X + 4 + k * 4, Y + sy, 3, 5, ['#2f8f4a', '#c8102e', '#2453c8', '#e0b84a', '#f4f4f2', '#7a5a3a'][(k + sy) % 6]);
+          }
+        }
+        return;
+      }
       if (map.style === 'ratskeller') {
         R(ctx, X, Y, 32, 32, s.wall);
         for (let r = 0; r < 32; r += 6) {
@@ -1529,6 +1639,8 @@ interface Person {
   medals?: number;
   /** Band am Barett */
   hatBand?: string;
+  /** Vollbart */
+  beard?: string;
 }
 
 const SM_RED = '#c8102e';
@@ -1889,6 +2001,22 @@ function drawPerson(p: Person, dir: number, frame: number, holding: boolean): HT
     P(20, 26, 1, 1, shade(p.skin, -0.25));
   }
 
+  // ---------- Bart ----------
+  if (p.beard && !back) {
+    if (side) {
+      const f = dir === 1;
+      P(f ? 12 : 17, 24, 7, 5, p.beard);
+      P(f ? 13 : 16, 29, 7, 1, p.beard);
+      P(f ? 13 : 21, 26, 3, 1, shade(p.skin, -0.4));
+    } else {
+      P(12, 23, 2, 5, p.beard);
+      P(22, 23, 2, 5, p.beard);
+      P(13, 26, 10, 4, p.beard);
+      P(15, 25, 6, 1, p.beard);
+      P(16, 27, 4, 1, shade(p.skin, -0.4));
+    }
+  }
+
   // ---------- Hut ----------
   const hc = p.hatColor;
   const hi = shade(hc, 0.22);
@@ -2035,7 +2163,7 @@ export function avatarSprite(l: Look, dir: number, frame: number, holding: boole
   return cached(`a${l.g}${l.flower}${l.hair}${l.skin}-${dir}-${frame}-${holding ? 1 : 0}`, () => person(lookPerson(l), dir, frame, holding));
 }
 
-export type NpcKind = 'ordnung' | 'wirt' | 'koch' | 'band' | 'spielmann' | 'richter' | 'beisitzer';
+export type NpcKind = 'ordnung' | 'wirt' | 'koch' | 'band' | 'spielmann' | 'richter' | 'beisitzer' | 'rasho';
 
 const NPCS: Record<NpcKind, Person> = {
   ordnung: { skin: SKINS[0], hair: HAIRS[1], hairStyle: 'short', hat: 'kappe', hatColor: '#1f2d4d', top: 'jacke', coat: '#1f2d4d', shirt: '#9fb3d1', legs: '#1a2540', shoes: '#0a0a0a', vest: '#d7f03a' },
@@ -2045,6 +2173,8 @@ const NPCS: Record<NpcKind, Person> = {
   spielmann: { skin: SKINS[1], hair: HAIRS[1], hairStyle: 'short', hat: 'barett', hatColor: SM_RED, hatBand: SM_BLUE, top: 'spielmann', coat: SM_BLUE, shirt: '#f4f4f2', legs: SM_RED, shoes: '#0a0a0a' },
   // Gilderichter: schwarze Robe, grüne Aufschläge, weiße Fliege, Barett, viele Orden
   richter: { skin: SKINS[0], hair: HAIRS[3], hairStyle: 'short', hat: 'barett', hatColor: '#7a1428', top: 'robe', coat: '#141418', shirt: '#ffffff', legs: '#141418', shoes: '#0a0a0a', medals: 6 },
+  // Friseur Rasho: dunkles Haar, Vollbart, dunkelblaues Sakko über dunkelgrünem Hemd
+  rasho: { skin: SKINS[1], hair: '#1a120c', hairStyle: 'short', hat: 'none', hatColor: '#000', top: 'jacke', coat: '#1f2540', shirt: '#1f3a2e', legs: '#1a1f33', shoes: '#0a0a0a', beard: '#1a120c' },
   beisitzer: { skin: SKINS[1], hair: HAIRS[0], hairStyle: 'short', hat: 'barett', hatColor: '#15151c', top: 'robe', coat: '#141418', shirt: '#ffffff', legs: '#141418', shoes: '#0a0a0a', medals: 2 },
 };
 

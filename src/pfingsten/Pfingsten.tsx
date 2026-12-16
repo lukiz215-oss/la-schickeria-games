@@ -1,4 +1,5 @@
 import { Glockenspiel } from './Glockenspiel';
+import { RASHO_MESSI } from './friseur';
 import { Boxautomat } from './Boxautomat';
 import { GildeuhrView } from './Gildeuhr';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -259,6 +260,9 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
         </p>
         <p>
           <b>🍸 Cocktail- und Weinbar</b> Im Festzelt bestellst du oben an der Cocktailbar und unten links an der Weinbar von der Karte. Der Long Island (ohne Cola) haut sofort für 20 Sekunden voll rein.
+        </p>
+        <p>
+          <b>💈 Buenos Haires</b> Der Friseur links an der Straße zwischen Fischbude und Eisdiele. Rasho läuft durch den Laden und erzählt dir alles über Messi. Haare schneiden kostet {RULES.friseurPrice} Taler und bringt {RULES.ptFriseur} Bonuspunkte.
         </p>
         <p>
           <b>🍦 Eisdiele</b> Unten an der Straße, am alten Rathaus vorbei auf der linken Seite. Du wählst 1 bis {RULES.eisMax} Kugeln, jede kostet {RULES.eisPerKugel} Taler. Pro Kugel trägst du das Eis 5 Sekunden, und so lange schwankt nichts.
@@ -779,9 +783,15 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
             />
           )}
           {playing && playing.game === 'glocken' && <Glockenspiel onClose={() => setPlaying(null)} />}
+          {playing && playing.game === 'friseur' && (
+            <FriseurView
+              onDone={() => gameRef.current!.stationResult(playing, false, 0)}
+              onClose={() => setPlaying(null)}
+            />
+          )}
           {playing && playing.game === 'gildeuhr' && <GildeuhrView onClose={() => setPlaying(null)} />}
           {playing && playing.game === 'eis' && <EisMenu taler={hud.taler} onBuy={(f) => gameRef.current!.buyIce(f)} onClose={() => setPlaying(null)} />}
-          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && playing.game !== 'gildeuhr' && playing.game !== 'box' && playing.game !== 'glocken' && (
+          {playing && playing.game !== 'cocktail' && playing.game !== 'wein' && playing.game !== 'eis' && playing.game !== 'gildeuhr' && playing.game !== 'box' && playing.game !== 'glocken' && playing.game !== 'friseur' && (
             <MiniGame
               game={playing.game}
               onDone={(won, amount) => {
@@ -1027,6 +1037,7 @@ const STATION_LABEL: Record<Station['game'], string> = {
   gildeuhr: '⏰ Gildeuhr angucken',
   box: '🥊 Boxautomat',
   glocken: '🔔 Glockenspiel ansehen',
+  friseur: `✂️ Haare schneiden · ${RULES.friseurPrice} 🪙`,
 };
 
 const EIS_SORTEN = [
@@ -1038,6 +1049,59 @@ const EIS_SORTEN = [
   { id: 'pistazie', name: 'Pistazie', col: '#a8c66c' },
   { id: 'malaga', name: 'Malaga', col: '#c9a27a' },
 ];
+
+/** Buenos Haires: Rasho schneidet, erzählt dabei von Messi, danach gibt es Bonuspunkte. */
+function FriseurView({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+  const [p, setP] = useState(0);
+  const [line] = useState(() => RASHO_MESSI[Math.floor(Math.random() * RASHO_MESSI.length)]);
+  const paid = useRef(false);
+  const finish = () => {
+    if (paid.current) return;
+    paid.current = true;
+    onDone();
+  };
+  useEffect(() => {
+    const t0 = performance.now();
+    const id = setInterval(() => {
+      const f = Math.min(1, (performance.now() - t0) / 4000);
+      setP(f);
+      if (f >= 1) {
+        clearInterval(id);
+        finish();
+      }
+    }, 80);
+    return () => {
+      clearInterval(id);
+      finish();
+    };
+  }, []);
+  const done = p >= 1;
+  return (
+    <div class="pf-mini" onClick={() => done && onClose()}>
+      <div class="pf-menu friseur" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <b>💈 Buenos Haires</b>
+          <span>Rasho</span>
+        </header>
+        <p class="pf-friseur-talk">„{line}“</p>
+        <div class="pf-friseur-snip" aria-hidden="true">
+          <span style={{ transform: `rotate(${Math.sin(p * 40) * 25}deg)` }}>✂️</span>
+        </div>
+        <div class="pf-friseur-bar">
+          <i style={{ width: `${p * 100}%` }} />
+        </div>
+        {done ? (
+          <>
+            <p class="pf-friseur-done">Frisch geschnitten! +{RULES.ptFriseur} ⭐</p>
+            <button onClick={onClose}>Danke, Rasho</button>
+          </>
+        ) : (
+          <p class="pf-friseur-done">Schnipp, schnapp …</p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** Eisdiele: Anzahl Kugeln wählen (1 bis 8), Sorten antippen; ab der sechsten fragt der Eismacher nach. */
 function EisMenu({ taler, onBuy, onClose }: { taler: number; onBuy: (farben: string[]) => string; onClose: () => void }) {

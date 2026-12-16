@@ -41,6 +41,9 @@ export const RULES = {
   ptDanceMs: 5000, // je so lange getanzt: 1 Punkt
   ptParade: 20, // Spielmannszug begleitet
   ptUhr: 10, // Gildeuhr besucht (einmal pro Runde)
+  ptFriseur: 30, // Haare schneiden bei Buenos Haires
+  friseurPrice: 15,
+  friseurCooldown: 180000,
   ptNiete: -3, // Niete ausgetrunken
   ptOrdnungsamt: -10, // vom Ordnungsamt erwischt
   patrolSpeed: 2.3,
@@ -71,7 +74,7 @@ export const RULES = {
 /** Preise in Schickeria-Talern */
 export const PRICES: Record<ItemKind, number> = { bier: 4, kurzer: 5, wasser: 2, cola: 2, fanta: 2, alster: 3, fisch: 5, gyros: 8, pommes: 4, mett: 4, charly: 15, runde: 20, vape: 8 };
 
-export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen' | 'spuelen' | 'fischjob' | 'werfen' | 'cocktail' | 'wein' | 'eis' | 'gildeuhr' | 'box' | 'glocken';
+export type StationGame = 'dosen' | 'schiessen' | 'rad' | 'quiz' | 'zapfen' | 'spuelen' | 'fischjob' | 'werfen' | 'cocktail' | 'wein' | 'eis' | 'gildeuhr' | 'box' | 'glocken' | 'friseur';
 export interface Station {
   id: string;
   game: StationGame;
@@ -88,6 +91,7 @@ export const SPOTS: { id: string; game: StationGame; name: string; map: MapId; x
   { id: 'werfen', game: 'werfen', name: '🍾 Wurfecke', map: 'zelt', x: 7, y: 17.4, cost: 3 },
   { id: 'box-brasserie', game: 'box', name: '🥊 Boxautomat', map: 'stadt', x: 10.9, y: 22.6, cost: 3 },
   { id: 'box-buden', game: 'box', name: '🥊 Boxautomat', map: 'stadt', x: 42, y: 47.9, cost: 3 },
+  { id: 'friseur', game: 'friseur', name: '✂️ Haare schneiden', map: 'friseur', x: 5, y: 4.6, cost: 15 },
   { id: 'glocken', game: 'glocken', name: '🔔 Glockenspiel', map: 'stadt', x: 27.5, y: 52.4, cost: 0 },
   { id: 'gildeuhr', game: 'gildeuhr', name: '⏰ Gildeuhr', map: 'stadt', x: 13.8, y: 57.2, cost: 0 },
 ];
@@ -811,7 +815,7 @@ export class Game {
   /** Ergebnis einer Station. amount: Betrag vom Glücksrad oder Güte beim Zapfen (0 bis 1). */
   stationResult(st: Station, won: boolean, amount = 0) {
     const a = this.self;
-    const cool = st.game === 'rad' || st.game === 'quiz' ? RULES.bankCooldown : isJob(st.game) ? RULES.jobCooldown : RULES.boothCooldown;
+    const cool = st.game === 'rad' || st.game === 'quiz' ? RULES.bankCooldown : isJob(st.game) ? RULES.jobCooldown : st.game === 'friseur' ? RULES.friseurCooldown : RULES.boothCooldown;
     this.stationUntil.set(st.id, Date.now() + cool);
     if (won && !(st.game === 'rad' && amount <= 0)) this.addPoints(a, RULES.ptMinigame);
     const pay = (n: number, text: string, emoji: string) => {
@@ -819,6 +823,10 @@ export class Game {
       this.toast(text, `+${n} Taler`, emoji);
     };
     switch (st.game) {
+      case 'friseur':
+        this.addPoints(a, RULES.ptFriseur);
+        this.toast('Frisch geschnitten!', `+${RULES.ptFriseur} ⭐ Bonuspunkte`, '💈');
+        return;
       case 'rad':
         if (amount > 0) pay(amount, 'Glücksrad', '🎡');
         else if (amount === -3) {

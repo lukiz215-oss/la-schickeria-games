@@ -3,6 +3,7 @@ import { type Instrument, paradeAt } from './parade';
 import { avatarSprite, itemSprite, type Look, npcSprite, type NpcKind, paintMap, SPR_DENSITY, SPR_FOOT, SPR_H, SPR_W } from './art';
 import { type Actor, type Game, JOBS, RULES, SPOTS } from './engine';
 import { TALK_ROOMS } from './voice';
+import { RASHO_MESSI } from './friseur';
 import { BUILDINGS, DOORS, hash, MAPS, type MapId, NIETEN, SLOTS, stadtVersion } from './map';
 
 const statics = new Map<MapId, { v: number; c: HTMLCanvasElement }>();
@@ -30,6 +31,12 @@ function insideNpcs(map: MapId, t: number): { kind: NpcKind; x: number; y: numbe
     }
     case 'zorbas':
       return [{ kind: 'koch', x: 3.5, y: 2.75, dir: 0, frame: 0 }];
+    case 'friseur': {
+      // Rasho läuft zwischen den Stühlen hin und her und bleibt ab und zu stehen
+      const p = pace(1.5, 10.5, 0.7);
+      const stand = Math.floor(t / 3000) % 3 === 2;
+      return [{ kind: 'rasho', x: p.v, y: 4.7, dir: stand ? 0 : p.d, frame: stand ? 0 : fr }];
+    }
     case 'ratskeller': {
       const p = pace(1.5, 6.5, 0.7);
       return [{ kind: 'wirt', x: p.v, y: 2.75, dir: p.d, frame: fr }];
@@ -292,6 +299,12 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
       tag(job ? `💼 ${b.name}` : b.name, X, Y, b.door ? 'rgba(20,16,10,0.82)' : 'rgba(20,16,10,0.55)', b.door ? '#f6dfa0' : '#ddd');
     }
   else for (const w of map.wc) tag('WC', sx(w.x), sy(w.y) - 0.2 * tile, 'rgba(20,16,10,0.75)', '#9fd3ff');
+  // Rasho erzählt im Salon etwas über Messi
+  if (me.map === 'friseur') {
+    const r = insideNpcs('friseur', t)[0];
+    const line = RASHO_MESSI[Math.floor(t / 6500) % RASHO_MESSI.length];
+    drawSpeech(ctx, sx(r.x), sy(r.y) - (SPR_H / SPR_DENSITY) * ps * 0.95, line, v.dpr);
+  }
   for (const sp of SPOTS) if (sp.map === me.map) tag(sp.name, sx(sp.x), sy(sp.y) - 1.3 * tile, 'rgba(20,16,10,0.85)', '#f6dfa0');
   for (const tr of TALK_ROOMS) if (tr.map === me.map) tag(`🎙️ Gesprächsraum: alle hier hören sich`, sx((tr.x0 + tr.x1) / 2), sy(tr.y0) + 0.35 * tile, 'rgba(20,40,60,0.8)', '#bfe4ff');
   for (const j of JOBS) {
@@ -793,4 +806,39 @@ function drawCage(ctx: CanvasRenderingContext2D, x: number, y: number, p: number
   for (let k = 0; k <= 5; k++) ctx.fillRect(x0 + (k * (w - p)) / 5, y0 + 2 * p, p * 0.5, h - 4 * p);
   ctx.fillStyle = '#e0b84a';
   ctx.fillRect(x - 2 * p, y0 + h * 0.45, 4 * p, 4 * p);
+}
+
+/** Sprechblase über einer Figur (Fußpunkt x, y in Bildschirm-Pixeln). */
+function drawSpeech(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, scale: number) {
+  const fs = Math.max(11, Math.round(12 * scale));
+  ctx.font = `600 ${fs}px system-ui, sans-serif`;
+  const maxW = fs * 16;
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let line = '';
+  for (const w of words) {
+    const tryLine = line ? line + ' ' + w : w;
+    if (ctx.measureText(tryLine).width > maxW && line) {
+      lines.push(line);
+      line = w;
+    } else line = tryLine;
+  }
+  if (line) lines.push(line);
+  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + fs;
+  const h = lines.length * fs * 1.25 + fs * 0.6;
+  const bx = Math.max(4, Math.min(ctx.canvas.width - w - 4, x - w / 2));
+  const by = y - h - fs * 0.6;
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.beginPath();
+  ctx.roundRect(bx, by, w, h, fs * 0.6);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - fs * 0.4, by + h - 1);
+  ctx.lineTo(x + fs * 0.4, by + h - 1);
+  ctx.lineTo(x, by + h + fs * 0.5);
+  ctx.fill();
+  ctx.fillStyle = '#1a1a1a';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  lines.forEach((l, i) => ctx.fillText(l, bx + fs / 2, by + fs * 0.35 + i * fs * 1.25));
 }

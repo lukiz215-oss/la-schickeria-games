@@ -81,7 +81,8 @@
     {"id":"pommesbude","name":"Pommesbude","style":"pommesbude","x":15,"y":35,"w":3,"h":2},
     {"id":"buehne","name":"Bühne","style":"buehne","x":27,"y":31,"w":3,"h":4},
     {"id":"bank","name":"V-Bank","style":"bank","x":3,"y":10,"w":5,"h":7,"door":{"x":7,"y":13},"game":"bank"},
-    {"id":"eisdiele","name":"Eisdiele","style":"eisdiele","x":5,"y":49,"w":5,"h":6,"door":{"x":9,"y":51},"game":"eis"}
+    {"id":"eisdiele","name":"Eisdiele","style":"eisdiele","x":5,"y":49,"w":5,"h":6,"door":{"x":9,"y":51},"game":"eis"},
+    {"id":"friseur","name":"Buenos Haires","style":"friseur","x":4,"y":35,"w":6,"h":6,"door":{"x":9,"y":37},"interior":"friseur"}
   ],
   "items": [
     {"x":13,"y":40,"kind":"bier"},

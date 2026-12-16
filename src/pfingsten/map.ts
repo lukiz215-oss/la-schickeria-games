@@ -10,8 +10,8 @@ import defaultStadt from './stadt.json';
 /** 'stadt', ein fester Innenraum oder die ID eines eigenen Innenraums aus der Kartendatei */
 export type MapId = string;
 /** Fest eingebaute Innenräume; eigene Innenräume nutzen einen davon als Grafikstil */
-export type BaseInterior = 'brasserie' | 'zorbas' | 'ratskeller' | 'saal' | 'zelt' | 'kino';
-export const BASE_INTERIORS: BaseInterior[] = ['brasserie', 'zorbas', 'ratskeller', 'saal', 'zelt', 'kino'];
+export type BaseInterior = 'brasserie' | 'zorbas' | 'ratskeller' | 'saal' | 'zelt' | 'kino' | 'friseur';
+export const BASE_INTERIORS: BaseInterior[] = ['brasserie', 'zorbas', 'ratskeller', 'saal', 'zelt', 'kino', 'friseur'];
 
 export type ItemKind = 'bier' | 'kurzer' | 'fisch' | 'gyros' | 'charly' | 'mett' | 'pommes' | 'runde' | 'wasser' | 'cola' | 'fanta' | 'alster' | 'vape';
 
@@ -50,7 +50,7 @@ export type BoothGame = 'dosen' | 'schiessen' | 'bank' | 'eis';
 export interface Building {
   id: string;
   name: string;
-  style: 'brasserie' | 'zorbas' | 'rathaus' | 'neuesrathaus' | 'zelt' | 'kino' | 'fischbude' | 'pommesbude' | 'bude' | 'buehne' | 'bank' | 'eisdiele' | 'lokal';
+  style: 'brasserie' | 'zorbas' | 'rathaus' | 'neuesrathaus' | 'zelt' | 'kino' | 'fischbude' | 'pommesbude' | 'bude' | 'buehne' | 'bank' | 'eisdiele' | 'friseur' | 'lokal';
   x: number;
   y: number;
   w: number;
@@ -193,6 +193,7 @@ const BASE_INTERIOR_LIST: { id: BaseInterior; name: string }[] = [
   { id: 'ratskeller', name: 'Ratskeller' },
   { id: 'zelt', name: 'Festzelt' },
   { id: 'kino', name: 'Kino' },
+  { id: 'friseur', name: 'Friseur' },
 ];
 let customIds: string[] = [];
 
@@ -477,6 +478,19 @@ const KINO = [
   '######EEEE######',
 ];
 
+/* Friseur Buenos Haires: Spiegelplätze an der Rückwand (M Spiegel, N Waschbecken, F Friseurstuhl), Kasse rechts, Wartebank vorne */
+const FRISEUR = [
+  '##############',
+  '#RMwMwMwMwRRw#',
+  '#.N.N.N.N....#',
+  '#.F.F.F.F..B.#',
+  '#..........B.#',
+  '#............#',
+  '#bbb.....P...#',
+  '#............#',
+  '######EE######',
+];
+
 const ZELT = [
   '################################',
   '#wEEEwwwwwwwwwwwwwwwwwwwwwwEEEw#',
@@ -521,6 +535,7 @@ export const MAPS: Record<MapId, GameMap> = {
   saal: mk('saal', 'Rathaussaal', SAAL),
   zelt: mk('zelt', 'Festzelt', ZELT),
   kino: mk('kino', 'Lili-Kino', KINO),
+  friseur: mk('friseur', 'Buenos Haires', FRISEUR),
 };
 
 function mk(id: MapId, name: string, rows: string[], style: BaseInterior = id as BaseInterior): GameMap {
