@@ -134,6 +134,8 @@ const root = (code: string, sub = '') => `pfingsten/${code}${sub ? '/' + sub : '
 export const WORLD = 'welt';
 /** Höchstens so viele Leute gleichzeitig auf der Karte. */
 export const MAX_PLAYERS = 25;
+/** Felder, die sich ständig ändern und nur im selben Bereich gebraucht werden. */
+const FAST_KEYS = new Set(['x', 'y', 'd', 'mv', 'h', 'v', 'dn', 'ei', 'ek', 'kf', 'li']);
 /** Ereignisse (Runde schmeißen, Boxautomat) älter als das werden beim Beitritt aufgeräumt. */
 const EVENT_TTL = 60 * 60 * 1000;
 
@@ -150,6 +152,14 @@ export class FireNet implements Net {
   private joinedAt = serverNow();
   /** zuletzt gesendeter Zustand, je Feld als JSON (für das Senden nur der Änderungen) */
   private lastSent: Record<string, string> | null = null;
+  /** Langsame Daten aller Spieler (players/…): Name, Figur, Ort, Biere, Punkte, Einhaken, grobe Position. */
+  private slow = new Map<string, Partial<RemotePlayer>>();
+  /** Schnelle Daten nur der Spieler im selben Bereich (pos/<Karte>/…): genaue Position, Blickrichtung, Effekte. */
+  private fast = new Map<string, Partial<RemotePlayer>>();
+  /** Bereich (Karte), dessen schnelle Daten gerade abonniert sind, und wo die eigenen liegen */
+  private area: MapId | null = null;
+  private areaUnsubs: (() => void)[] = [];
+  private coarse = { x: 0, y: 0, at: 0 };
   /** Karte dieser Welt (falls eine eigene in der Datenbank liegt) */
   map: StadtData | null = null;
 
@@ -164,13 +174,21 @@ export class FireNet implements Net {
     const setItem = (s: { key: string | null; val: () => unknown }) => s.key && this.items.set(s.key, Number(s.val()) || 0);
     this.unsubs.push(onChildAdded(p('items'), setItem), onChildChanged(p('items'), setItem));
     this.unsubs.push(onChildRemoved(p('items'), (s) => s.key && this.items.delete(s.key)));
-    const setPlayer = (s: { key: string | null; val: () => unknown }) => {
+    const setSlow = (s: { key: string | null; val: () => unknown }) => {
       if (!s.key || s.key === uid) return;
-      const v = s.val() as RemotePlayer | null;
-      if (v && typeof v.x === 'number') this.others.set(s.key, v);
+      const v = s.val() as Partial<RemotePlayer> | null;
+      if (v) this.slow.set(s.key, v);
+      this.merge(s.key);
     };
-    this.unsubs.push(onChildAdded(p('players'), setPlayer), onChildChanged(p('players'), setPlayer));
-    this.unsubs.push(onChildRemoved(p('players'), (s) => s.key && this.others.delete(s.key)));
+    this.unsubs.push(onChildAdded(p('players'), setSlow), onChildChanged(p('players'), setSlow));
+    this.unsubs.push(
+      onChildRemoved(p('players'), (s) => {
+        if (!s.key) return;
+        this.slow.delete(s.key);
+        this.fast.delete(s.key);
+        this.others.delete(s.key);
+      }),
+    );
     this.unsubs.push(
       onChildAdded(query(p('events'), limitToLast(12)), (s) => {
         const ev = s.val() as GameEvent | null;
@@ -186,11 +204,45 @@ export class FireNet implements Net {
         if (s.val() !== true) return;
         onDisconnect(p(`players/${uid}`)).remove();
         onDisconnect(p(`here/${uid}`)).remove();
+        if (this.area) onDisconnect(p(`pos/${this.area}/${uid}`)).remove();
         if (wasOnline) {
           this.lastSent = null;
           set(p(`here/${uid}`), serverNow()).catch(() => undefined);
         }
         wasOnline = true;
+      }),
+    );
+  }
+
+  /** Langsame und (falls im selben Bereich) schnelle Daten eines Spielers zu einem Eintrag zusammenführen. */
+  private merge(id: string) {
+    const sl = this.slow.get(id);
+    if (!sl || typeof sl.x !== 'number' || !sl.m) return void this.others.delete(id);
+    const fa = sl.m === this.area ? this.fast.get(id) : undefined;
+    this.others.set(id, { d: 0, mv: 0, h: 0, b: 0, ...sl, ...(fa ?? {}) } as RemotePlayer);
+  }
+
+  /** Schnelle Daten eines anderen Bereichs abonnieren (beim Betreten eines Lokals oder der Straße). */
+  private watchArea(m: MapId) {
+    this.areaUnsubs.forEach((u) => u());
+    this.areaUnsubs = [];
+    const ids = [...this.fast.keys()];
+    this.fast.clear();
+    ids.forEach((id) => this.merge(id));
+    const r = ref(db, root(this.code, `pos/${m}`));
+    const setFast = (s: { key: string | null; val: () => unknown }) => {
+      if (!s.key || s.key === this.uid) return;
+      const v = s.val() as Partial<RemotePlayer> | null;
+      if (v) this.fast.set(s.key, v);
+      this.merge(s.key);
+    };
+    this.areaUnsubs.push(
+      onChildAdded(r, setFast),
+      onChildChanged(r, setFast),
+      onChildRemoved(r, (s) => {
+        if (!s.key) return;
+        this.fast.delete(s.key);
+        this.merge(s.key);
       }),
     );
   }
@@ -250,9 +302,12 @@ export class FireNet implements Net {
     }
   }
   /**
-   * Eigenen Zustand senden, sparsam: bei wenigen Leuten bis 8× pro Sekunde, bei vielen seltener, und nur die Felder,
-   * die sich seit dem letzten Senden geändert haben (Name und Figur also nur einmal). Firebase reicht an die anderen
-   * auch nur diese Änderungen weiter.
+   * Eigenen Zustand senden, sparsam:
+   * - Schnelle Daten (genaue Position, Effekte) landen unter pos/<Bereich>/ und werden nur von Leuten im selben
+   *   Bereich abonniert. Wer in der Brasserie sitzt, bekommt die Schritte auf dem Markt also gar nicht.
+   * - Langsame Daten (Name, Figur, Bereich, Biere, Punkte, Einhaken) kennt jeder, dazu eine grobe Position für die
+   *   Übersichtskarte, die höchstens alle 4 s oder bei 4 Kacheln Abstand neu geschickt wird.
+   * - Gesendet werden nur Felder, die sich geändert haben; Takt 8× pro Sekunde bis 6 Leute, 5× bis 15, sonst ~3×.
    */
   push(self: RemotePlayer) {
     this.pending = self;
@@ -264,23 +319,61 @@ export class FireNet implements Net {
       const msg = this.pending;
       if (!msg) return;
       this.pending = null;
-      const path = root(this.code, `players/${this.uid}`);
-      const cur: Record<string, string> = {};
-      for (const [k, v] of Object.entries(msg)) if (k !== 't' && v !== undefined) cur[k] = JSON.stringify(v);
-      const prev = this.lastSent;
-      if (!prev) {
-        set(ref(db, path), msg).catch(() => undefined);
-      } else {
-        const diff: Record<string, unknown> = {};
-        for (const k of Object.keys(cur)) if (cur[k] !== prev[k]) diff[k] = (msg as unknown as Record<string, unknown>)[k];
-        for (const k of Object.keys(prev)) if (!(k in cur)) diff[k] = null;
-        if (Object.keys(diff).length === 0) return;
-        update(ref(db, path), diff).catch(() => undefined);
-      }
-      this.lastSent = cur;
-      this.lastPush = Date.now();
+      this.send(msg);
     }, wait);
   }
+
+  private send(msg: RemotePlayer) {
+    const uid = this.uid;
+    const moved = this.area !== msg.m;
+    const now = Date.now();
+    if (moved || Math.hypot(msg.x - this.coarse.x, msg.y - this.coarse.y) >= 4 || (now - this.coarse.at > 4000 && (msg.x !== this.coarse.x || msg.y !== this.coarse.y))) {
+      this.coarse = { x: Math.round(msg.x * 2) / 2, y: Math.round(msg.y * 2) / 2, at: now };
+    }
+    const fastPart: Record<string, unknown> = {};
+    const slowPart: Record<string, unknown> = { x: this.coarse.x, y: this.coarse.y };
+    for (const [k, v] of Object.entries(msg)) {
+      if (k === 't' || v === undefined) continue;
+      if (FAST_KEYS.has(k)) fastPart[k] = v;
+      else if (k !== 'x' && k !== 'y') slowPart[k] = v;
+    }
+    const posPath = (m: MapId) => `pos/${m}/${uid}`;
+    const upd: Record<string, unknown> = {};
+    const prev = this.lastSent;
+    const cur: Record<string, string> = {};
+    for (const [k, v] of Object.entries(slowPart)) cur['s.' + k] = JSON.stringify(v);
+    for (const [k, v] of Object.entries(fastPart)) cur['f.' + k] = JSON.stringify(v);
+    if (!prev || moved) {
+      // Erstes Senden oder Bereich gewechselt: alles komplett, alten Bereich räumen, neuen abonnieren
+      if (moved && this.area) {
+        upd[posPath(this.area)] = null;
+        onDisconnect(ref(db, root(this.code, posPath(this.area)))).cancel().catch(() => undefined);
+      }
+      upd[`players/${uid}`] = slowPart;
+      upd[posPath(msg.m)] = fastPart;
+      onDisconnect(ref(db, root(this.code, posPath(msg.m)))).remove().catch(() => undefined);
+      if (moved) {
+        this.area = msg.m;
+        this.watchArea(msg.m);
+      }
+    } else {
+      for (const k of Object.keys(cur)) {
+        if (cur[k] === prev[k]) continue;
+        const [kind, field] = [k[0], k.slice(2)];
+        upd[kind === 's' ? `players/${uid}/${field}` : `${posPath(msg.m)}/${field}`] = kind === 's' ? slowPart[field] : fastPart[field];
+      }
+      for (const k of Object.keys(prev)) {
+        if (k in cur) continue;
+        const [kind, field] = [k[0], k.slice(2)];
+        upd[kind === 's' ? `players/${uid}/${field}` : `${posPath(msg.m)}/${field}`] = null;
+      }
+      if (Object.keys(upd).length === 0) return;
+    }
+    this.lastSent = cur;
+    this.lastPush = now;
+    update(ref(db, root(this.code)), upd).catch(() => undefined);
+  }
+
   sendEvent(ev: Omit<GameEvent, 'at'>) {
     push(ref(db, root(this.code, 'events')), { ...ev, at: this.now() }).catch(() => undefined);
   }
@@ -290,7 +383,9 @@ export class FireNet implements Net {
   }
   close() {
     this.unsubs.forEach((u) => u());
+    this.areaUnsubs.forEach((u) => u());
     if (this.timer) clearTimeout(this.timer);
+    if (this.area) remove(ref(db, root(this.code, `pos/${this.area}/${this.uid}`))).catch(() => undefined);
     remove(ref(db, root(this.code, `players/${this.uid}`))).catch(() => undefined);
     remove(ref(db, root(this.code, `here/${this.uid}`))).catch(() => undefined);
   }
