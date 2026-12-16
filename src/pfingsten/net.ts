@@ -1,5 +1,5 @@
 /**
- * Verbindung der Spieler: lokal (Probewelt mit Bots) oder über Firebase (eine gemeinsame Welt für alle, max. 40).
+ * Verbindung der Spieler: lokal (Probewelt mit Bots) oder über Firebase (eine gemeinsame Welt für alle, max. 25).
  * Es gibt keinen Host-Rechner, der die Welt berechnet: Biere sind feste Plätze, wer zuerst kommt, sichert
  * sich den Platz per Transaktion. Die Ordnungsamt-Streife folgt der gemeinsamen Server-Uhr.
  */
@@ -133,7 +133,7 @@ const root = (code: string, sub = '') => `pfingsten/${code}${sub ? '/' + sub : '
 /** Es gibt genau eine gemeinsame Welt; alle landen hier. */
 export const WORLD = 'welt';
 /** Höchstens so viele Leute gleichzeitig auf der Karte. */
-export const MAX_PLAYERS = 40;
+export const MAX_PLAYERS = 25;
 /** Ereignisse (Runde schmeißen, Boxautomat) älter als das werden beim Beitritt aufgeräumt. */
 const EVENT_TTL = 60 * 60 * 1000;
 
@@ -148,7 +148,8 @@ export class FireNet implements Net {
   private pending: RemotePlayer | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private joinedAt = serverNow();
-  private lastSent = '';
+  /** zuletzt gesendeter Zustand, je Feld als JSON (für das Senden nur der Änderungen) */
+  private lastSent: Record<string, string> | null = null;
   /** Karte dieser Welt (falls eine eigene in der Datenbank liegt) */
   map: StadtData | null = null;
 
@@ -177,8 +178,21 @@ export class FireNet implements Net {
         this.onEvent?.(ev);
       }),
     );
-    onDisconnect(p(`players/${uid}`)).remove();
-    onDisconnect(p(`here/${uid}`)).remove();
+    // Nach einem Verbindungsabbruch hat der Server uns entfernt: Abmeldung neu scharf schalten, wieder anwesend
+    // melden und beim nächsten Senden den vollen Zustand schicken (nicht nur Änderungen).
+    let wasOnline = false;
+    this.unsubs.push(
+      onValue(ref(db, '.info/connected'), (s) => {
+        if (s.val() !== true) return;
+        onDisconnect(p(`players/${uid}`)).remove();
+        onDisconnect(p(`here/${uid}`)).remove();
+        if (wasOnline) {
+          this.lastSent = null;
+          set(p(`here/${uid}`), serverNow()).catch(() => undefined);
+        }
+        wasOnline = true;
+      }),
+    );
   }
 
   /** Wie viele gerade in der Welt sind (für den Startbildschirm). Gibt eine Abmeldefunktion zurück. */
@@ -236,25 +250,35 @@ export class FireNet implements Net {
     }
   }
   /**
-   * Eigene Position senden: bei wenigen Leuten bis 8× pro Sekunde, bei vielen seltener, und nur wenn sich etwas
-   * geändert hat (spätestens alle 3 s trotzdem). Das hält den Datenverkehr bei 40 Leuten im Rahmen.
+   * Eigenen Zustand senden, sparsam: bei wenigen Leuten bis 8× pro Sekunde, bei vielen seltener, und nur die Felder,
+   * die sich seit dem letzten Senden geändert haben (Name und Figur also nur einmal). Firebase reicht an die anderen
+   * auch nur diese Änderungen weiter.
    */
   push(self: RemotePlayer) {
     this.pending = self;
     if (this.timer) return;
-    const gap = this.others.size < 10 ? 125 : this.others.size < 25 ? 200 : 300;
+    const gap = this.others.size < 6 ? 125 : this.others.size < 15 ? 200 : 300;
     const wait = Math.max(0, gap - (Date.now() - this.lastPush));
     this.timer = setTimeout(() => {
       this.timer = null;
       const msg = this.pending;
       if (!msg) return;
       this.pending = null;
-      const { t: _t, ...rest } = msg;
-      const key = JSON.stringify(rest);
-      if (key === this.lastSent && Date.now() - this.lastPush < 3000) return;
-      this.lastSent = key;
+      const path = root(this.code, `players/${this.uid}`);
+      const cur: Record<string, string> = {};
+      for (const [k, v] of Object.entries(msg)) if (k !== 't' && v !== undefined) cur[k] = JSON.stringify(v);
+      const prev = this.lastSent;
+      if (!prev) {
+        set(ref(db, path), msg).catch(() => undefined);
+      } else {
+        const diff: Record<string, unknown> = {};
+        for (const k of Object.keys(cur)) if (cur[k] !== prev[k]) diff[k] = (msg as unknown as Record<string, unknown>)[k];
+        for (const k of Object.keys(prev)) if (!(k in cur)) diff[k] = null;
+        if (Object.keys(diff).length === 0) return;
+        update(ref(db, path), diff).catch(() => undefined);
+      }
+      this.lastSent = cur;
       this.lastPush = Date.now();
-      set(ref(db, root(this.code, `players/${this.uid}`)), msg).catch(() => undefined);
     }, wait);
   }
   sendEvent(ev: Omit<GameEvent, 'at'>) {
