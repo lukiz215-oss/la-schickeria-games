@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS, SPR_H, SPR_W } from './art';
 import { type Drink, Game, ITEM_INFO, MENUS, PRICES, RULES, score, type Station } from './engine';
 import { DEFAULT_STADT, MAPS, NIETEN, setStadt } from './map';
-import { FireNet, LocalNet, MAX_PLAYERS, type Net, type OpenWorld } from './net';
+import { FireNet, LocalNet, MAX_PLAYERS, type Net } from './net';
 import { render, renderOverview, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from './render';
 import { type Bubble, talkRoomAt, Voice } from './voice';
 import { MiniGame } from './MiniGames';
@@ -93,20 +93,11 @@ function Sprite({ look, dir, frame = 0, scale = 5, drinking = false }: { look: L
 }
 
 function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: Profile) => void; onStart: (net: Net, bots: number) => void }) {
-  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [tick, setTick] = useState(0);
-  const [worlds, setWorlds] = useState<OpenWorld[]>([]);
-  const [asking, setAsking] = useState<{ code: string; n: string } | null>(null);
-  const cancelAsk = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    const off = FireNet.watchOpen(setWorlds);
-    return () => {
-      off();
-      cancelAsk.current?.();
-    };
-  }, []);
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => FireNet.watchCount(setCount), []);
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 220);
     return () => clearInterval(id);
@@ -122,7 +113,7 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
       onStart(await fn(), 0);
     } catch (e) {
       console.error(e);
-      setErr(e instanceof Error && /gibt es nicht|voll/.test(e.message) ? e.message : 'Verbindung klappt nicht. Sind die neuen Datenbank-Regeln schon eingetragen?');
+      setErr(e instanceof Error && /voll/.test(e.message) ? e.message : 'Verbindung klappt nicht. Sind die neuen Datenbank-Regeln schon eingetragen?');
     } finally {
       setBusy(false);
     }
@@ -158,73 +149,20 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
       </div>
 
       <div class="pf-actions">
-        <button class="btn gold" disabled={!ok || busy} onClick={() => onStart(new LocalNet(), 4)}>
+        <button class="btn gold" disabled={!ok || busy || (count ?? 0) >= MAX_PLAYERS} onClick={() => online(() => FireNet.enter())}>
+          {(count ?? 0) >= MAX_PLAYERS ? 'Gildehausen ist voll' : 'Gildehausen betreten'}
+        </button>
+        {count !== null && (
+          <p class="hint pf-count">
+            {count === 0 ? 'Gerade ist niemand unterwegs.' : `${count} von ${MAX_PLAYERS} sind gerade unterwegs.`}
+          </p>
+        )}
+        <button class="btn grey" disabled={!ok || busy} onClick={() => onStart(new LocalNet(), 4)}>
           Probewelt mit Bots
         </button>
-        <button class="btn grey" disabled={!ok || busy} onClick={() => online(() => FireNet.create(null, profile.name.trim()))}>
-          Welt eröffnen (mit Freunden)
-        </button>
-        <div class="pf-join">
-          <input class="pf-input" inputMode="numeric" placeholder="Code" maxLength={4} value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value.replace(/\D/g, ''))} />
-          <button class="btn grey small" disabled={!ok || busy || code.length !== 4} onClick={() => online(() => FireNet.join(code))}>
-            Beitreten
-          </button>
-        </div>
         {err && <p class="error">{err}</p>}
         <a class="ds-link" href="#/datenschutz">Datenschutz</a>
       </div>
-
-      {worlds.length > 0 && (
-        <div class="card pf-worlds">
-          <span class="label">Offene Welten</span>
-          {worlds.map((w) => (
-            <div key={w.code} class="pf-world">
-              <span>
-                <b>{welt(w.n)}</b>
-                <small>
-                  {w.c} von {MAX_PLAYERS} dabei
-                </small>
-              </span>
-              {asking?.code === w.code ? (
-                <button
-                  class="btn grey small"
-                  onClick={() => {
-                    cancelAsk.current?.();
-                    cancelAsk.current = null;
-                    setAsking(null);
-                  }}
-                >
-                  Warte … Abbrechen
-                </button>
-              ) : (
-                <button
-                  class="btn gold small"
-                  disabled={!ok || busy || !!asking || w.c >= MAX_PLAYERS}
-                  onClick={async () => {
-                    setErr('');
-                    setAsking({ code: w.code, n: w.n });
-                    try {
-                      cancelAsk.current = await FireNet.requestJoin(w.code, profile.name.trim(), (s, by) => {
-                        cancelAsk.current = null;
-                        setAsking(null);
-                        if (s === 'ok') online(() => FireNet.join(w.code));
-                        else setErr(s === 'no' ? `${by ?? 'Jemand'} hat die Anfrage abgelehnt.` : 'Keiner hat geantwortet. Versuch es nochmal.');
-                      });
-                    } catch (e) {
-                      console.error(e);
-                      setAsking(null);
-                      setErr('Anfrage klappt nicht. Sind die neuen Datenbank-Regeln schon eingetragen?');
-                    }
-                  }}
-                >
-                  {w.c >= MAX_PLAYERS ? 'Voll' : 'Mitmachen anfragen'}
-                </button>
-              )}
-            </div>
-          ))}
-          {asking && <p class="hint">Anfrage an {welt(asking.n)} ist raus. Sobald jemand drinnen annimmt, bist du dabei.</p>}
-        </div>
-      )}
 
       <div class="card pf-help">
         <span class="label">So geht's</span>
@@ -310,8 +248,6 @@ const where: Record<keyof typeof ITEM_INFO, string> = {
   vape: 'Am Automaten in der Brasserie, auf dem Markt und im Festzelt.',
 };
 
-/** „Lukas' Welt“, „Hinnis Welt“ */
-const welt = (n: string) => (/[sßxz]$/i.test(n) ? `${n}' Welt` : `${n}s Welt`);
 
 /** Kurzanleitung: im Menü und als Infobox im Spiel. */
 function HowTo() {
@@ -330,7 +266,7 @@ function HowTo() {
         <b>🔍 Knöpfe links</b> ＋ und － zoomen, 🍻 schmeißt eine Runde, 🗺️ zeigt die ganze Stadt, 🔊 schaltet die Musik, ❔ öffnet diese Hilfe.
       </p>
       <p>
-        <b>🎥 Video</b> In einer Online-Welt siehst und hörst du die anderen, sobald ihr nah beieinander steht. Die Musik wird dann leiser. Im Nebenraum der Brasserie hören sich alle im Raum.
+        <b>🎥 Video</b> In Gildehausen siehst und hörst du die anderen, sobald ihr nah beieinander steht. Die Musik wird dann leiser. Im Nebenraum der Brasserie hören sich alle im Raum.
       </p>
       <p>
         <b>⭐ Ziel</b> Oben siehst du Biere, Taler und Gildepunkte. Jedes Bier bringt {RULES.ptBier} Punkte. Wer am Ende die meisten Punkte hat, gewinnt die Runde und wird Gildekönig.
@@ -396,14 +332,8 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
   const voiceRef = useRef<Voice | null>(null);
   const [bubbles, setBubbles] = useState<Bubble[] | null>(null);
   const [voiceErr, setVoiceErr] = useState('');
-  const isHost = !net.online || net.meta.host === net.uid;
-  const [requests, setRequests] = useState<FireNet['requests']>([]);
-  useEffect(() => {
-    if (!net.online) return;
-    const fn = net as FireNet;
-    const id = setInterval(() => setRequests((cur) => (cur.map((r) => r.id).join() === fn.requests.map((r) => r.id).join() ? cur : [...fn.requests])), 500);
-    return () => clearInterval(id);
-  }, [net]);
+  /** In der gemeinsamen Welt darf jeder eine Runde starten, sobald keine läuft. */
+  const isHost = true;
   const zoomRef = useRef(loadZoom());
   const [zoom, setZoomState] = useState(zoomRef.current);
   const overviewRef = useRef(false);
@@ -634,7 +564,6 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               <b>{hud.taler}</b>
             </div>
             <div class={`pf-clock ${hud.phase}`}>{hud.clock}</div>
-            {net.code && <div class="pf-code">Code {net.code}</div>}
           </div>
           <div class="pf-hud-left">
             <div class="pf-bladder" title="Blase">
@@ -825,19 +754,6 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               </div>
             </div>
           )}
-          {requests[0] && (
-            <div class="pf-joinreq">
-              <span>
-                🙋 <b>{requests[0].n}</b> möchte mitmachen
-              </span>
-              <button class="btn gold small" onClick={() => (net as FireNet).answer(requests[0].id, true, profile.name.trim())}>
-                Annehmen
-              </button>
-              <button class="btn grey small" onClick={() => (net as FireNet).answer(requests[0].id, false, profile.name.trim())}>
-                Ablehnen
-              </button>
-            </div>
-          )}
           {net.online && Voice.available() && (
             <div class="pf-voice">
               {bubbles && (
@@ -875,8 +791,7 @@ function GameView({ net, bots, profile, onExit }: { net: Net; bots: number; prof
               Runde starten ({RULES.roundMs / 60000} Min)
             </button>
           )}
-          {hud.phase === 'free' && !isHost && <div class="pf-wait">Freies Rumlaufen, der Gastgeber startet die Runde</div>}
-          {hud.phase === 'ended' && hud.standings && !hideResults && <Results standings={hud.standings} isHost={isHost} onAgain={startRound} onClose={() => setHideResults(true)} />}
+                    {hud.phase === 'ended' && hud.standings && !hideResults && <Results standings={hud.standings} isHost={isHost} onAgain={startRound} onClose={() => setHideResults(true)} />}
         </>
       )}
     </main>

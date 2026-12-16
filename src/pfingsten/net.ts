@@ -1,16 +1,19 @@
 /**
- * Verbindung der Spieler: lokal (Probewelt mit Bots) oder über Firebase (gemeinsame Welt per Code).
+ * Verbindung der Spieler: lokal (Probewelt mit Bots) oder über Firebase (eine gemeinsame Welt für alle, max. 25).
  * Es gibt keinen Host-Rechner, der die Welt berechnet: Biere sind feste Plätze, wer zuerst kommt, sichert
  * sich den Platz per Transaktion. Die Ordnungsamt-Streife folgt der gemeinsamen Server-Uhr.
  */
 import {
   get,
+  endAt,
+  limitToFirst,
   limitToLast,
   onChildAdded,
   onChildChanged,
   onChildRemoved,
   onDisconnect,
   onValue,
+  orderByChild,
   push,
   query,
   ref,
@@ -127,28 +130,12 @@ export class LocalNet implements Net {
 /* ------------------------------------------------------------------ */
 
 const root = (code: string, sub = '') => `pfingsten/${code}${sub ? '/' + sub : ''}`;
-const LOBBY = 'pfingstenLobby';
-/** So lange gilt eine Welt ohne Lebenszeichen noch als offen. */
-const LOBBY_FRESH = 90 * 1000;
-/** So lange wartet eine Teilnahme-Anfrage auf Antwort. */
-export const REQUEST_MS = 2 * 60 * 1000;
-
-/** Offene Welt in der Übersicht auf dem Startbildschirm. */
-export interface OpenWorld {
-  code: string;
-  n: string; // Name des Gastgebers
-  c: number; // Spieler gerade
-}
-/** Teilnahme-Anfrage an eine offene Welt; jeder in der Welt darf sie annehmen. */
-export interface JoinRequest {
-  id: string;
-  n: string;
-  at: number;
-  s: 'wait' | 'ok' | 'no';
-  by?: string;
-}
-const MAX_AGE = 12 * 3600 * 1000;
-export const MAX_PLAYERS = 5;
+/** Es gibt genau eine gemeinsame Welt; alle landen hier. */
+export const WORLD = 'welt';
+/** Höchstens so viele Leute gleichzeitig auf der Karte. */
+export const MAX_PLAYERS = 25;
+/** Ereignisse (Runde schmeißen, Boxautomat) älter als das werden beim Beitritt aufgeräumt. */
+const EVENT_TTL = 60 * 60 * 1000;
 
 export class FireNet implements Net {
   online = true;
@@ -161,10 +148,9 @@ export class FireNet implements Net {
   private pending: RemotePlayer | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private joinedAt = serverNow();
-  private beat: ReturnType<typeof setInterval> | null = null;
-  /** Offene Teilnahme-Anfragen (nur wartende, nicht abgelaufene). */
-  requests: JoinRequest[] = [];
-  /** Karte dieser Welt (falls der Gastgeber eine eigene aus dem Editor nutzt) */
+  /** zuletzt gesendeter Zustand, je Feld als JSON (für das Senden nur der Änderungen) */
+  private lastSent: Record<string, string> | null = null;
+  /** Karte dieser Welt (falls eine eigene in der Datenbank liegt) */
   map: StadtData | null = null;
 
   private constructor(
@@ -192,48 +178,31 @@ export class FireNet implements Net {
         this.onEvent?.(ev);
       }),
     );
-    onDisconnect(p(`players/${uid}`)).remove();
+    // Nach einem Verbindungsabbruch hat der Server uns entfernt: Abmeldung neu scharf schalten, wieder anwesend
+    // melden und beim nächsten Senden den vollen Zustand schicken (nicht nur Änderungen).
+    let wasOnline = false;
     this.unsubs.push(
-      onValue(p('requests'), (s) => {
-        const all = (s.val() ?? {}) as Record<string, Omit<JoinRequest, 'id'>>;
-        this.requests = Object.entries(all)
-          .map(([id, r]) => ({ ...r, id }))
-          .filter((r) => r.s === 'wait' && serverNow() - r.at < REQUEST_MS);
+      onValue(ref(db, '.info/connected'), (s) => {
+        if (s.val() !== true) return;
+        onDisconnect(p(`players/${uid}`)).remove();
+        onDisconnect(p(`here/${uid}`)).remove();
+        if (wasOnline) {
+          this.lastSent = null;
+          set(p(`here/${uid}`), serverNow()).catch(() => undefined);
+        }
+        wasOnline = true;
       }),
     );
-    // Lebenszeichen für die Übersicht offener Welten
-    const beat = () => update(ref(db, `${LOBBY}/${code}`), { c: this.others.size + 1, t: serverNow() }).catch(() => undefined);
-    setTimeout(beat, 1500);
-    this.beat = setInterval(beat, 20000);
   }
 
-  /** Anfrage annehmen oder ablehnen; wer zuerst antwortet, entscheidet. */
-  answer(id: string, ok: boolean, by: string) {
-    this.requests = this.requests.filter((r) => r.id !== id);
-    runTransaction(ref(db, root(this.code, `requests/${id}`)), (cur: Omit<JoinRequest, 'id'> | null) => {
-      if (!cur || cur.s !== 'wait') return;
-      return { ...cur, s: ok && this.others.size + 1 < MAX_PLAYERS ? 'ok' : 'no', by };
-    }).catch(() => undefined);
-  }
-
-  /** Offene Welten beobachten (für den Startbildschirm). Gibt eine Abmeldefunktion zurück. */
-  static watchOpen(cb: (list: OpenWorld[]) => void): () => void {
+  /** Wie viele gerade in der Welt sind (für den Startbildschirm). Gibt eine Abmeldefunktion zurück. */
+  static watchCount(cb: (n: number) => void): () => void {
     let off: (() => void) | null = null;
     let stopped = false;
     ensureUid()
       .then(() => {
         if (stopped) return;
-        off = onValue(ref(db, LOBBY), (s) => {
-          const all = (s.val() ?? {}) as Record<string, { n?: string; c?: number; t?: number }>;
-          const now = serverNow();
-          const list: OpenWorld[] = [];
-          for (const [code, w] of Object.entries(all)) {
-            const age = now - (w.t ?? 0);
-            if (age > MAX_AGE) remove(ref(db, `${LOBBY}/${code}`)).catch(() => undefined);
-            else if (age < LOBBY_FRESH && (w.c ?? 0) > 0) list.push({ code, n: w.n || 'Gildebruder', c: w.c ?? 1 });
-          }
-          cb(list.sort((a, b) => a.code.localeCompare(b.code)));
-        });
+        off = onValue(ref(db, root(WORLD, 'here')), (s) => cb(s.size));
       })
       .catch(() => undefined);
     return () => {
@@ -242,67 +211,20 @@ export class FireNet implements Net {
     };
   }
 
-  /** Teilnahme anfragen. onStatus meldet 'ok', 'no' oder 'timeout'. Gibt eine Abbrechen-Funktion zurück. */
-  static async requestJoin(code: string, name: string, onStatus: (s: 'ok' | 'no' | 'timeout', by?: string) => void): Promise<() => void> {
+  /** Der gemeinsamen Welt beitreten (legt sie beim allerersten Mal an). */
+  static async enter(): Promise<FireNet> {
     const uid = await ensureUid();
-    const r = ref(db, root(code, `requests/${uid}`));
-    await set(r, { n: name, at: serverNow(), s: 'wait' });
-    let done = false;
-    const finish = (s: 'ok' | 'no' | 'timeout', by?: string) => {
-      if (done) return;
-      done = true;
-      off();
-      clearTimeout(timer);
-      remove(r).catch(() => undefined);
-      onStatus(s, by);
-    };
-    const off = onValue(r, (s) => {
-      const v = s.val() as Omit<JoinRequest, 'id'> | null;
-      if (v && (v.s === 'ok' || v.s === 'no')) finish(v.s, v.by);
-    });
-    const timer = setTimeout(() => finish('timeout'), REQUEST_MS);
-    return () => {
-      if (done) return;
-      done = true;
-      off();
-      clearTimeout(timer);
-      remove(r).catch(() => undefined);
-    };
-  }
-
-  /** Neue Welt mit freiem 4-stelligen Code. */
-  static async create(map: StadtData | null, hostName = ''): Promise<FireNet> {
-    const uid = await ensureUid();
-    for (let i = 0; i < 20; i++) {
-      const code = String(Math.floor(1000 + Math.random() * 9000));
-      const meta: Meta = { host: uid, createdAt: Date.now() };
-      const res = await runTransaction(ref(db, root(code, 'meta')), (cur: Meta | null) => {
-        if (cur && Date.now() - (cur.createdAt ?? 0) < MAX_AGE) return;
-        return meta;
-      });
-      if (!res.committed) continue;
-      await remove(ref(db, root(code, 'items'))).catch(() => undefined);
-      await remove(ref(db, root(code, 'events'))).catch(() => undefined);
-      await remove(ref(db, root(code, 'requests'))).catch(() => undefined);
-      await set(ref(db, `${LOBBY}/${code}`), { n: hostName.slice(0, 14), c: 1, t: serverNow() }).catch(() => undefined);
-      if (map) await set(ref(db, root(code, 'map')), map);
-      else await remove(ref(db, root(code, 'map'))).catch(() => undefined);
-      const net = new FireNet(uid, code, meta);
-      net.map = map;
-      return net;
-    }
-    throw new Error('Kein freier Code gefunden.');
-  }
-
-  static async join(code: string): Promise<FireNet> {
-    const uid = await ensureUid();
-    const snap = await get(ref(db, root(code, 'meta')));
-    if (!snap.exists()) throw new Error('Diese Welt gibt es nicht.');
-    const players = (await get(ref(db, root(code, 'players')))).val() as Record<string, unknown> | null;
-    const ids = Object.keys(players ?? {}).filter((id) => id !== uid);
-    if (ids.length >= MAX_PLAYERS) throw new Error(`Diese Welt ist voll (höchstens ${MAX_PLAYERS} Leute).`);
-    const map = (await get(ref(db, root(code, 'map')))).val() as StadtData | null;
-    const net = new FireNet(uid, code, snap.val());
+    const here = (await get(ref(db, root(WORLD, 'here')))).val() as Record<string, unknown> | null;
+    const ids = Object.keys(here ?? {}).filter((id) => id !== uid);
+    if (ids.length >= MAX_PLAYERS) throw new Error(`Gildehausen ist gerade voll (höchstens ${MAX_PLAYERS} Leute). Versuch es gleich nochmal.`);
+    const res = await runTransaction(ref(db, root(WORLD, 'meta')), (cur: Meta | null) => cur ?? { host: uid, createdAt: Date.now() });
+    await set(ref(db, root(WORLD, `here/${uid}`)), serverNow());
+    // Alte Ereignisse wegräumen, damit die Liste nicht endlos wächst
+    get(query(ref(db, root(WORLD, 'events')), orderByChild('at'), endAt(serverNow() - EVENT_TTL), limitToFirst(100)))
+      .then((s) => s.forEach((c) => void remove(c.ref).catch(() => undefined)))
+      .catch(() => undefined);
+    const map = (await get(ref(db, root(WORLD, 'map')))).val() as StadtData | null;
+    const net = new FireNet(uid, WORLD, res.snapshot.val() as Meta);
     net.map = map ? normalizeMap(map) : null;
     return net;
   }
@@ -327,17 +249,36 @@ export class FireNet implements Net {
       return false;
     }
   }
-  /** Eigene Position höchstens 8× pro Sekunde senden. */
+  /**
+   * Eigenen Zustand senden, sparsam: bei wenigen Leuten bis 8× pro Sekunde, bei vielen seltener, und nur die Felder,
+   * die sich seit dem letzten Senden geändert haben (Name und Figur also nur einmal). Firebase reicht an die anderen
+   * auch nur diese Änderungen weiter.
+   */
   push(self: RemotePlayer) {
     this.pending = self;
     if (this.timer) return;
-    const wait = Math.max(0, 125 - (Date.now() - this.lastPush));
+    const gap = this.others.size < 6 ? 125 : this.others.size < 15 ? 200 : 300;
+    const wait = Math.max(0, gap - (Date.now() - this.lastPush));
     this.timer = setTimeout(() => {
       this.timer = null;
-      if (!this.pending) return;
-      this.lastPush = Date.now();
-      set(ref(db, root(this.code, `players/${this.uid}`)), this.pending).catch(() => undefined);
+      const msg = this.pending;
+      if (!msg) return;
       this.pending = null;
+      const path = root(this.code, `players/${this.uid}`);
+      const cur: Record<string, string> = {};
+      for (const [k, v] of Object.entries(msg)) if (k !== 't' && v !== undefined) cur[k] = JSON.stringify(v);
+      const prev = this.lastSent;
+      if (!prev) {
+        set(ref(db, path), msg).catch(() => undefined);
+      } else {
+        const diff: Record<string, unknown> = {};
+        for (const k of Object.keys(cur)) if (cur[k] !== prev[k]) diff[k] = (msg as unknown as Record<string, unknown>)[k];
+        for (const k of Object.keys(prev)) if (!(k in cur)) diff[k] = null;
+        if (Object.keys(diff).length === 0) return;
+        update(ref(db, path), diff).catch(() => undefined);
+      }
+      this.lastSent = cur;
+      this.lastPush = Date.now();
     }, wait);
   }
   sendEvent(ev: Omit<GameEvent, 'at'>) {
@@ -349,11 +290,8 @@ export class FireNet implements Net {
   }
   close() {
     this.unsubs.forEach((u) => u());
-    if (this.beat) clearInterval(this.beat);
-    // Letzter raus: Welt aus der Übersicht nehmen
-    const lobby = ref(db, `${LOBBY}/${this.code}`);
-    if (this.others.size === 0) remove(lobby).catch(() => undefined);
-    else update(lobby, { c: this.others.size, t: serverNow() }).catch(() => undefined);
+    if (this.timer) clearTimeout(this.timer);
     remove(ref(db, root(this.code, `players/${this.uid}`))).catch(() => undefined);
+    remove(ref(db, root(this.code, `here/${this.uid}`))).catch(() => undefined);
   }
 }
