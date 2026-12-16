@@ -169,6 +169,7 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
           </button>
         </div>
         {err && <p class="error">{err}</p>}
+        <a class="ds-link" href="#/datenschutz">Datenschutz</a>
       </div>
 
       {worlds.length > 0 && (

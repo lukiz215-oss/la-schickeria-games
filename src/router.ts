@@ -7,6 +7,7 @@ export type Route =
   | { view: 'saufomat' }
   | { view: 'pfingsten' }
   | { view: 'kalender' }
+  | { view: 'datenschutz' }
   | { view: 'play'; code?: string }
   | { view: 'screen'; code?: string };
 
@@ -17,6 +18,7 @@ export function parse(hash: string): Route {
   if (view === 'demo') return { view: 'demo' };
   if (view === 'saufomat') return { view: 'saufomat' };
   if (view === 'kalender') return { view: 'kalender' };
+  if (view === 'datenschutz') return { view: 'datenschutz' };
   if (view === 'pfingsten' || view === 'gildehausen') return { view: 'pfingsten' };
   if (view === 'play' || view === 'join') return { view: 'play', code };
   if (view === 'screen') return { view: 'screen', code };

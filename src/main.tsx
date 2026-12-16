@@ -5,6 +5,7 @@ import { Host } from './views/Host';
 import { Play } from './views/Play';
 import { Screen } from './views/Screen';
 import { Kalender } from './kalender/Kalender';
+import { Datenschutz } from './datenschutz/Datenschutz';
 import './style.css';
 
 const Saufomat = lazy(() => import('./saufomat/Saufomat').then((m) => ({ default: m.Saufomat })));
@@ -57,6 +58,7 @@ function Home({ tab }: { tab: 'spiele' | 'kalender' }) {
       ) : (
         <Kalender />
       )}
+      <a class="ds-link" href="#/datenschutz">Datenschutz</a>
     </main>
   );
 }
@@ -78,6 +80,8 @@ function App() {
       return <Suspense fallback={<main class="screen"><p class="hint">Gildehausen lädt …</p></main>}><Pfingsten /></Suspense>;
     case 'kalender':
       return <Home tab="kalender" />;
+    case 'datenschutz':
+      return <Datenschutz />;
     default:
       return <Home tab="spiele" />;
   }
