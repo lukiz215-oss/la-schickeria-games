@@ -117,7 +117,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, v: View) {
   if (srcW > 0 && srcH > 0) ctx.drawImage(st, srcX, srcY, srcW, srcH, Math.round(srcX * k - camX), Math.round(srcY * k - camY), srcW * k, srcH * k);
 
   if (me.map === 'brasserie') brasserieDeko(ctx, sx, sy, tile);
-  if (outside) glockenspielKlein(ctx, sx(23.3), sy(51.05), tile / 16, Date.now());
+  if (outside) glockenspielKlein(ctx, sx(27.3), sy(53.05), tile / 16, Date.now());
   if (me.map === 'zelt') zeltBars(ctx, sx, sy, tile);
   // Job-Plätze: goldener Leuchtring am Boden
   for (const j of JOBS) {

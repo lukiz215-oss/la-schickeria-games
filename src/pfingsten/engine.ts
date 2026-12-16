@@ -88,7 +88,7 @@ export const SPOTS: { id: string; game: StationGame; name: string; map: MapId; x
   { id: 'werfen', game: 'werfen', name: '🍾 Wurfecke', map: 'zelt', x: 7, y: 17.4, cost: 3 },
   { id: 'box-brasserie', game: 'box', name: '🥊 Boxautomat', map: 'stadt', x: 10.9, y: 22.6, cost: 3 },
   { id: 'box-buden', game: 'box', name: '🥊 Boxautomat', map: 'stadt', x: 42, y: 47.9, cost: 3 },
-  { id: 'glocken', game: 'glocken', name: '🔔 Glockenspiel', map: 'stadt', x: 23.5, y: 50.4, cost: 0 },
+  { id: 'glocken', game: 'glocken', name: '🔔 Glockenspiel', map: 'stadt', x: 27.5, y: 52.4, cost: 0 },
   { id: 'gildeuhr', game: 'gildeuhr', name: '⏰ Gildeuhr', map: 'stadt', x: 13.8, y: 57.2, cost: 0 },
 ];
 
