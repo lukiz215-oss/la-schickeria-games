@@ -448,3 +448,13 @@ h1 .info-btn { width: 26px; height: 26px; font-size: 15px; }
 .kal-badge { align-self: flex-start; background: var(--gold); color: #000; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
 .kal-quelle { text-align: center; font-size: 12px; }
 .kal-quelle a { color: var(--gold); }
+
+/* ---------- Datenschutz ---------- */
+.ds-link { color: var(--text-2); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; align-self: center; }
+.datenschutz { justify-content: flex-start; max-width: 560px; margin: 0 auto; text-align: left; }
+.datenschutz h1, .datenschutz > .hint { text-align: center; }
+.ds-back { align-self: flex-start; color: var(--gold); text-decoration: none; font-weight: 600; }
+.ds-card { width: 100%; }
+.ds-card h2 { font-size: 18px; color: var(--gold); margin: 0; }
+.ds-card p { margin: 0; line-height: 1.5; font-size: 15px; }
+.ds-small { color: var(--text-2); font-size: 12px; line-height: 1.5; }

@@ -78,6 +78,7 @@ function JoinCode({ onJoin }: { onJoin: (code: string) => void }) {
       <Button disabled={code.length !== 4 || busy} onClick={() => go(code)}>
         {busy ? 'Suche …' : 'Beitreten'}
       </Button>
+      <a class="ds-link" href="#/datenschutz">Datenschutz</a>
       {last && last !== code && (
         <Button variant="grey" onClick={() => go(last)}>
           Zurück zu Spiel {last}
