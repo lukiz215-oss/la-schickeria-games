@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { avatarSprite, FLOWERS, HAIRS, type Look, SKINS, SPR_H, SPR_W } from './art';
 import { type Drink, Game, ITEM_INFO, MENUS, PRICES, RULES, score, type Station } from './engine';
 import { DEFAULT_STADT, MAPS, NIETEN, setStadt } from './map';
-import { FireNet, LocalNet, MAX_PLAYERS, type Net } from './net';
+import { LocalNet, MAX_PLAYERS, type Net } from './net';
+import { enterWorld, watchWorldCount } from './world';
 import { render, renderOverview, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from './render';
 import { type Bubble, talkRoomAt, Voice } from './voice';
 import { MiniGame } from './MiniGames';
@@ -66,7 +67,7 @@ export function Pfingsten() {
       }}
       onStart={(net, bots) => {
         // Online-Welten bringen ihre Karte mit, sonst gilt die Standardkarte
-        const map = net.online ? (net as FireNet).map : null;
+        const map = net.online ? net.map : null;
         setStadt(map ?? DEFAULT_STADT);
         setMode({ kind: 'game', net, bots });
       }}
@@ -97,7 +98,7 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
   const [err, setErr] = useState('');
   const [tick, setTick] = useState(0);
   const [count, setCount] = useState<number | null>(null);
-  useEffect(() => FireNet.watchCount(setCount), []);
+  useEffect(() => watchWorldCount(setCount), []);
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 220);
     return () => clearInterval(id);
@@ -106,14 +107,14 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
   const setLook = (l: Partial<Look>) => onChange({ ...profile, look: { ...look, ...l } });
   const ok = profile.name.trim().length > 0;
 
-  const online = async (fn: () => Promise<FireNet>) => {
+  const online = async (fn: () => Promise<Net>) => {
     setBusy(true);
     setErr('');
     try {
       onStart(await fn(), 0);
     } catch (e) {
       console.error(e);
-      setErr(e instanceof Error && /voll/.test(e.message) ? e.message : 'Verbindung klappt nicht. Sind die neuen Datenbank-Regeln schon eingetragen?');
+      setErr(e instanceof Error && /voll/.test(e.message) ? e.message : 'Verbindung zu Gildehausen klappt gerade nicht. Versuch es gleich nochmal.');
     } finally {
       setBusy(false);
     }
@@ -149,7 +150,7 @@ function Menu({ profile, onChange, onStart }: { profile: Profile; onChange: (p: 
       </div>
 
       <div class="pf-actions">
-        <button class="btn gold" disabled={!ok || busy || (count ?? 0) >= MAX_PLAYERS} onClick={() => online(() => FireNet.enter())}>
+        <button class="btn gold" disabled={!ok || busy || (count ?? 0) >= MAX_PLAYERS} onClick={() => online(() => enterWorld())}>
           {(count ?? 0) >= MAX_PLAYERS ? 'Gildehausen ist voll' : 'Gildehausen betreten'}
         </button>
         {count !== null && (

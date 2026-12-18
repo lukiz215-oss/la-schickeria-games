@@ -1,0 +1,35 @@
+name: Cloudflare Worker veröffentlichen
+
+# Veröffentlicht den Echtzeit-Server (worker/welt) und den Video-Schlüssel-Worker (worker/livekit-token.js),
+# sobald sich unter worker/ etwas ändert. Braucht zwei Repository-Secrets:
+#   CLOUDFLARE_API_TOKEN   (Cloudflare > My Profile > API Tokens > Vorlage „Edit Cloudflare Workers“)
+#   CLOUDFLARE_ACCOUNT_ID  (Cloudflare > Workers & Pages, rechts „Account ID“)
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**', '.github/workflows/cloudflare.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Echtzeit-Server (gildehausen-welt)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker/welt
+          command: deploy
+      - name: Video-Schlüssel (gildehausen-token)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker/token
+          command: deploy

@@ -1,0 +1,12 @@
+{
+  "name": "gildehausen-welt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --var ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

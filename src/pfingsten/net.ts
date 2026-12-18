@@ -91,6 +91,8 @@ export interface Net {
   onEvent: ((ev: GameEvent) => void) | null;
   startRound(ms: number): void;
   close(): void;
+  /** eigene Karte der Welt (nur bei Firebase, falls dort eine liegt) */
+  map?: StadtData | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -135,7 +137,7 @@ export const WORLD = 'welt';
 /** Höchstens so viele Leute gleichzeitig auf der Karte. */
 export const MAX_PLAYERS = 25;
 /** Felder, die sich ständig ändern und nur im selben Bereich gebraucht werden. */
-const FAST_KEYS = new Set(['x', 'y', 'd', 'mv', 'h', 'v', 'dn', 'ei', 'ek', 'kf', 'li']);
+export const FAST_KEYS = new Set(['x', 'y', 'd', 'mv', 'h', 'v', 'dn', 'ei', 'ek', 'kf', 'li']);
 /** Ereignisse (Runde schmeißen, Boxautomat) älter als das werden beim Beitritt aufgeräumt. */
 const EVENT_TTL = 60 * 60 * 1000;
 
