@@ -32,7 +32,7 @@ export default {
     const room = String(body.room || '');
     const identity = String(body.identity || '');
     const name = String(body.name || '').slice(0, 20);
-    if (!/^gildehausen-\d{4}$/.test(room) || !/^[A-Za-z0-9_-]{1,128}$/.test(identity)) return json({ error: 'Ungültige Anfrage' }, 400, cors);
+    if (!/^gildehausen-(\d{4}|welt)$/.test(room) || !/^[A-Za-z0-9_-]{1,128}$/.test(identity)) return json({ error: 'Ungültige Anfrage' }, 400, cors);
 
     const now = Math.floor(Date.now() / 1000);
     const key = env.LIVEKIT_API_KEY;

@@ -1,0 +1,6 @@
+# Video-Chat-Schlüssel (LiveKit) für Gildehausen. Der Worker wurde ursprünglich im Dashboard angelegt;
+# keep_vars sorgt dafür, dass die dort gesetzten Variablen und Secrets beim Deployment erhalten bleiben.
+name = "gildehausen-token"
+main = "../livekit-token.js"
+compatibility_date = "2025-12-01"
+keep_vars = true

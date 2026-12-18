@@ -13,7 +13,9 @@ Top-down-Stadtspiel zum Wildeshauser Gildefest. Code in `src/pfingsten/`:
 - `map.ts`: Stadtkarte (nach Skizze), Innenräume als Text-Raster, Item-Plätze, Ordnungsamt-Route. Hier wird die Karte angepasst.
 - `art.ts`: komplette Pixelgrafik im Code (Stadt 16 px je Kachel, Innenräume 32 px), Avatare im Gilde-Look.
 - `engine.ts`: Spiellogik, alle Zahlen zum Feintunen in `RULES`.
-- `net.ts`: Probewelt lokal mit Bots oder gemeinsame Welt über Firebase (`pfingsten/<code>`), höchstens 5 Leute pro Welt.
+- `net.ts`: Probewelt lokal mit Bots (`LocalNet`) und der alte Firebase-Weg (`FireNet`).
+- `net-cf.ts` + `worker/welt/`: die gemeinsame Welt (max. 25) über einen eigenen Cloudflare-Server (Worker mit Durable Object, kostenloser Tarif). Adresse in `welt-config.ts`. `world.ts` wählt: erst Cloudflare, bei Ausfall (z. B. Tageslimit erreicht) automatisch Firebase. Lokal testen: `cd worker/welt && npm i && npm run dev`, dann `VITE_WELT_URL=http://127.0.0.1:8787 npm run dev`.
+- Deployment der Worker: `.github/workflows/cloudflare.yml` bei jedem Push auf `main`, der `worker/` ändert. Braucht die Repository-Secrets `CLOUDFLARE_API_TOKEN` und `CLOUDFLARE_ACCOUNT_ID`.
 - `stadt.json`: die Stadtkarte als Daten (Boden, Gebäude, Türen, Getränke, Streife, Startpunkt). Änderungen an der Karte macht Claude direkt in dieser Datei.
 - Eigene Innenräume: `interiors` in der Kartendatei (`CustomInterior` in `map.ts`, Zeichenraster mit Legende, Grafikstil eines festen Innenraums, eigene Farben und Getränke). Ein Gebäude verweist per `interior` auf die ID.
 - Einhaken (`engine.ts`, Abschnitt „Einhaken“): Zwei Spieler in der Nähe können sich einhaken. Wer zuletzt selbst steuert, führt, der andere läuft hinterher, auch durch Türen. Eingehakte bleiben im Video-Chat verbunden, egal wie weit oder in welchem Raum. Abgestimmt wird über die Felder `q`/`c`/`no`/`li` am eigenen Spielereintrag.

@@ -1,0 +1,17 @@
+# Echtzeit-Server für Gildehausen (eine gemeinsame Welt) auf Cloudflare Durable Objects.
+# Läuft im kostenlosen Workers-Tarif. Wird bei jedem Push auf main über .github/workflows/welt-worker.yml veröffentlicht.
+name = "gildehausen-welt"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://lukiz215-oss.github.io"
+
+[[durable_objects.bindings]]
+name = "WELT"
+class_name = "Welt"
+
+# Im kostenlosen Tarif sind nur Durable Objects mit SQLite-Speicher erlaubt.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Welt"]
